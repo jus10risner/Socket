@@ -119,7 +119,7 @@ private struct MaintenanceDueAlertsSection: View {
         } header: {
             Text("Service Reminders")
         } footer: {
-            Text("Distance uses each vehicle’s selected units.")
+            Text("Distance is measured in each vehicle’s selected units.")
         }
         .multilineTextAlignment(.trailing)
         .keyboardType(.numberPad)
@@ -151,7 +151,7 @@ private struct OdometerUpdatesSection: View {
             .tint(.accent)
             
             if isEnabled {
-                LabeledContent("Reminder Interval (Days)") {
+                LabeledContent("Days without update") {
                     NumericInput("Days", value: $intervalDays, focus: $focusedField, field: .odometerAlert)
                         .fixedSize(horizontal: true, vertical: false)
                         .multilineTextAlignment(.trailing)
@@ -161,7 +161,7 @@ private struct OdometerUpdatesSection: View {
                 .onTapGesture { focusedField = .odometerAlert }
             }
         } footer: {
-            Text("Socket can remind you when your odometer hasn’t been updated recently.")
+            Text("Get a reminder when your odometer hasn’t been updated for a set number of days.")
         }
         .onChange(of: focusedField == .odometerAlert) { _, isFocused in
             if !isFocused {
@@ -180,21 +180,20 @@ private struct OdometerUpdatesSection: View {
 
 private struct IOSNotificationSettingsSection: View {
     var body: some View {
-        Section(footer: Text("Opens the Settings app")) {
-            Button {
-                Task {
-                    await AppSettingsStore.openSocketSettings()
-                }
-            } label: {
-                LabeledContent {
-                    Image(systemName: "arrow.up.forward")
-                } label: {
-                    Text("Manage Notification Settings")
-                }
-                .contentShape(Rectangle())
+        Button {
+            Task {
+                await AppSettingsStore.openSocketSettings()
             }
-            .buttonStyle(.plain)
+        } label: {
+            LabeledContent {
+                Image(systemName: "arrow.up.forward")
+                    .accessibilityHidden(true)
+            } label: {
+                Text("Manage Notification Settings")
+            }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
     }
 }
 
