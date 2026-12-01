@@ -23,11 +23,8 @@ struct ContentView: View {
     
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
-            VehicleListView(
-                selectedVehicle: $selectedVehicle,
-                usesExpandedNavigation: horizontalSizeClass == .regular
-            )
-                .onChange(of: notificationBadgeNumber) {
+            VehicleListView(selectedVehicle: $selectedVehicle, usesExpandedNavigation: horizontalSizeClass == .regular)
+                .onChange(of: notificationBadgeNumber, initial: true) {
                     // Sets the app icon's notification badge number
                     UNUserNotificationCenter.current().setBadgeCount(notificationBadgeNumber)
                 }

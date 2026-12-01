@@ -71,6 +71,9 @@
 		9E87C5B62E4235CF001BE562 /* FormFooterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E87C5B52E4235CF001BE562 /* FormFooterView.swift */; };
 		9E916A442E464B7800E10B42 /* CSVExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E916A432E464B7800E10B42 /* CSVExporter.swift */; };
 		9E9240BE30AE015800E19ED8 /* DashboardHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9240BD30AE015800E19ED8 /* DashboardHeader.swift */; };
+		9E9240C430BDE4C000E19ED8 /* ICloudSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9240C330BDE4C000E19ED8 /* ICloudSettingsView.swift */; };
+		9E9240C630BF103E00E19ED8 /* PersistentHistoryObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9240C530BF103E00E19ED8 /* PersistentHistoryObserver.swift */; };
+		9E9240C830BF10F300E19ED8 /* PersistentHistoryObserverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9240C730BF10F300E19ED8 /* PersistentHistoryObserverTests.swift */; };
 		9E96EC462ECB985100667A47 /* OnboardingTips.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E96EC452ECB985100667A47 /* OnboardingTips.swift */; };
 		9E97B2752BD2C694002B1E9F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 9E97B2742BD2C694002B1E9F /* LaunchScreen.storyboard */; };
 		9E9C05AC2E26984B00E9C0E2 /* CenteredLabelStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E9C05AB2E26984B00E9C0E2 /* CenteredLabelStyle.swift */; };
@@ -226,6 +229,9 @@
 		9E87C5B52E4235CF001BE562 /* FormFooterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormFooterView.swift; sourceTree = "<group>"; };
 		9E916A432E464B7800E10B42 /* CSVExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CSVExporter.swift; sourceTree = "<group>"; };
 		9E9240BD30AE015800E19ED8 /* DashboardHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardHeader.swift; sourceTree = "<group>"; };
+		9E9240C330BDE4C000E19ED8 /* ICloudSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICloudSettingsView.swift; sourceTree = "<group>"; };
+		9E9240C530BF103E00E19ED8 /* PersistentHistoryObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistentHistoryObserver.swift; sourceTree = "<group>"; };
+		9E9240C730BF10F300E19ED8 /* PersistentHistoryObserverTests.swift */ = {isa = PBXFileReference; path = PersistentHistoryObserverTests.swift; sourceTree = "<group>"; };
 		9E96EC452ECB985100667A47 /* OnboardingTips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingTips.swift; sourceTree = "<group>"; };
 		9E97B2742BD2C694002B1E9F /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		9E9C05AB2E26984B00E9C0E2 /* CenteredLabelStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CenteredLabelStyle.swift; sourceTree = "<group>"; };
@@ -420,6 +426,7 @@
 			children = (
 				9E5270DF2E8AF82300EFDCB8 /* FuelCostSettingsView.swift */,
 				9E6A53492BAF239B00F75D49 /* AppIconSelectorView.swift */,
+				9E9240C330BDE4C000E19ED8 /* ICloudSettingsView.swift */,
 				9EEAC4BD2BA1F1E60053C65E /* NotificationSettingsView.swift */,
 			);
 			path = Subviews;
@@ -486,6 +493,7 @@
 				9E02BAF92E45237C00D45FA3 /* Export */,
 				9E6EA6B42EC4DAE20060E25F /* Notifications */,
 				9EBB2239306AD12E00A37D48 /* OdometerValidator.swift */,
+				9E9240C530BF103E00E19ED8 /* PersistentHistoryObserver.swift */,
 			);
 			path = Utilities;
 			sourceTree = "<group>";
@@ -505,6 +513,7 @@
 				9EE704F03082744500EFF266 /* NotificationManagerTests.swift */,
 				9E7FBD3A30910C2500ACD4CD /* RepairCategoryMaintenanceTests.swift */,
 				9EC4F0B3309A823200BF1A21 /* CSVExporterTests.swift */,
+				9E9240C730BF10F300E19ED8 /* PersistentHistoryObserverTests.swift */,
 			);
 			path = SocketCDTests;
 			sourceTree = "<group>";
@@ -828,6 +837,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				9EC4F0B4309A823200BF1A21 /* CSVExporterTests.swift in Sources */,
+				9E9240C830BF10F300E19ED8 /* PersistentHistoryObserverTests.swift in Sources */,
 				9E7FBD3B30910C2500ACD4CD /* RepairCategoryMaintenanceTests.swift in Sources */,
 				9EAEDF982F4DFC5D005D29C6 /* CoreDataDiagnosticTests.swift in Sources */,
 				9EC442C13045D33E00A428AA /* FuelEconomyChartTests.swift in Sources */,
@@ -854,6 +864,7 @@
 				9E96EC462ECB985100667A47 /* OnboardingTips.swift in Sources */,
 				9E30BD1D30780BC400B8A3A3 /* VehicleStep1.swift in Sources */,
 				9E30BD1F30780F8C00B8A3A3 /* VehicleStep2.swift in Sources */,
+				9E9240C430BDE4C000E19ED8 /* ICloudSettingsView.swift in Sources */,
 				9EDCA2442ED0E19D005B1C5A /* PopoverContent.swift in Sources */,
 				9EEAC4D72BA332E50053C65E /* VehicleListView.swift in Sources */,
 				9E328E102E33B99600FF25B5 /* PDFExporter.swift in Sources */,
@@ -933,6 +944,7 @@
 				9ED4DB78305882F400C2A373 /* CardTextView.swift in Sources */,
 				9EEAC5062BA38B8E0053C65E /* FillupsDashboardView.swift in Sources */,
 				9E620C032BC06FE9005E16DD /* DraftCustomInfo.swift in Sources */,
+				9E9240C630BF103E00E19ED8 /* PersistentHistoryObserver.swift in Sources */,
 				9EEAC4C12BA24EEC0053C65E /* AppSettingsStore.swift in Sources */,
 				9EEAC4CB2BA256570053C65E /* AddEditVehicleView.swift in Sources */,
 				9E7FBD3930910BFF00ACD4CD /* RepairCategoryMaintenance.swift in Sources */,

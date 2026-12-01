@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct EmptyVehicleListView: View {
-    @StateObject var monitor = CloudKitSyncMonitor(container: DataController.shared.container)
+    @ObservedObject private var monitor = CloudKitSyncMonitor.shared
     
     var body: some View {
         ZStack(alignment: .bottom) {

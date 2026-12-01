@@ -14,6 +14,7 @@ struct SocketCDApp: App {
     @Environment(\.scenePhase) var scenePhase
     @StateObject private var settings = AppSettingsStore.shared
     let dataController = DataController.shared
+    @StateObject private var syncMonitor = CloudKitSyncMonitor.shared
     
     @State private var showingStoreError = false
     
@@ -53,6 +54,8 @@ struct SocketCDApp: App {
             
             if newPhase == .active {
                 Task {
+                    await syncMonitor.refreshAccountStatus()
+                    syncMonitor.refreshHistory()
                     if AppSettingsStore.shared.odometerReminderEnabled {
                         NotificationManager.shared.initializeMissingOdometerActivityDates()
                     }

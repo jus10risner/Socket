@@ -20,6 +20,7 @@ final class DataController: ObservableObject {
     let container: NSPersistentCloudKitContainer
     private var categoryMaintenanceContext: NSManagedObjectContext?
     private var categoryChangeObserver: NSObjectProtocol?
+    private var historyObserver: PersistentHistoryObserver?
 
     // MARK: - Preview instance
     static let preview: DataController = DataController(inMemory: true)
@@ -48,6 +49,10 @@ final class DataController: ObservableObject {
             )
         }
 
+        if !inMemory {
+            historyObserver = PersistentHistoryObserver(container: container)
+        }
+
         let maintenanceContext = container.newBackgroundContext()
         maintenanceContext.mergePolicy = NSMergeByPropertyStoreTrumpMergePolicy
         categoryMaintenanceContext = maintenanceContext
@@ -68,6 +73,7 @@ final class DataController: ObservableObject {
                 print("❌ Failed to load persistent store:", error)
             } else {
                 print("✅ Loaded persistent store: \(storeDescription.url?.absoluteString ?? "")")
+                self.historyObserver?.processHistory()
                 DispatchQueue.main.async {
                     self.captureLegacyMeasurementUnitsIfNeeded()
                     self.maintainRepairCategories(seedIfEmpty: true)
