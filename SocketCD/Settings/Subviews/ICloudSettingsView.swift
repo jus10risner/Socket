@@ -22,6 +22,7 @@ struct ICloudSettingsView: View {
                 isSyncing: monitor.isSyncing
             )
         }
+        .navigationTitle("iCloud Sync")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await monitor.refreshAccountStatus()
@@ -30,23 +31,26 @@ struct ICloudSettingsView: View {
     }
     
     private var header: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Image(systemName: "icloud")
-                .font(.largeTitle)
-                .foregroundStyle(.cyan.gradient)
+        VStack(spacing: 20) {
+            Image(systemName: "icloud.fill")
+                .font(.system(size: 50))
+                .foregroundStyle(
+                    LinearGradient(
+                        colors: [.cyan, .blue],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
                 .dynamicTypeSize(.medium)
                 .accessibilityHidden(true)
-            
-            VStack(alignment: .leading, spacing: 4) {
-                Text("iCloud Sync")
-                    .font(.headline)
                 
-                Text("Your data automatically backs up and stays up to date across your devices while you're signed in to iCloud.")
+                Text("Your data is stored in iCloud and stays up to date across your devices when you’re signed in to the same Apple Account.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-            }
         }
-        .padding(.bottom, 5)
+        .frame(maxWidth: .infinity)
+        .listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
     }
 }
 
@@ -95,7 +99,7 @@ private struct ICloudStatusSection: View {
     private var detail: LocalizedStringKey? {
         switch accountStatus {
         case nil: nil
-        case .noAccount: "Sign in to iCloud in Settings to sync your data and restore any items backed up to your account."
+        case .noAccount: "Sign in to iCloud in Settings to sync your data. Items already in your account will sync to Socket."
         case .restricted: "This device or account restricts access to iCloud."
         case .temporarilyUnavailable: "Your iCloud account is temporarily unavailable."
         case .available where hasRecentError: "A recent sync didn't finish. Check your connection and make sure iCloud is enabled for Socket."
