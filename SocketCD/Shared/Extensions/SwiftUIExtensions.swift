@@ -7,6 +7,21 @@
 
 import SwiftUI
 
+extension View {
+    @ViewBuilder
+    func searchableWhenRecordsExist(
+        _ hasRecords: Bool,
+        text: Binding<String>,
+        prompt: LocalizedStringKey
+    ) -> some View {
+        if hasRecords {
+            searchable(text: text, placement: .navigationBarDrawer, prompt: Text(prompt))
+        } else {
+            self
+        }
+    }
+}
+
 extension Binding where Value == Double? {
     /// Displays zero as an empty optional numeric field.
     var zeroAsNil: Binding<Double?> {

@@ -74,7 +74,7 @@ struct RepairsListView: View {
                 }
             }
         }
-        .searchable(text: $searchText, placement: .navigationBarDrawer, prompt: "Search Repairs")
+        .searchableWhenRecordsExist(!repairs.isEmpty, text: $searchText, prompt: "Search Repairs")
         .sectionNavigationTitle(AppSection.repairs.title, vehicleName: vehicle.name)
         .scrollContentBackground(.hidden)
         .background(Color(.systemGroupedBackground))

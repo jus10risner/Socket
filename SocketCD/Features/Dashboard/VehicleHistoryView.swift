@@ -19,7 +19,7 @@ struct VehicleHistoryView: View {
 
     var body: some View {
         VehicleHistoryTimelineList(years: searchResults, vehicle: vehicle)
-            .searchable(text: $searchText, placement: .navigationBarDrawer, prompt: "Search History")
+            .searchableWhenRecordsExist(hasEvents, text: $searchText, prompt: "Search History")
             .overlay {
                 if years.isEmpty {
                     ContentUnavailableView(
@@ -43,6 +43,10 @@ struct VehicleHistoryView: View {
                 filterMenu
             }
         }
+    }
+
+    private var hasEvents: Bool {
+        !vehicle.serviceAndRepairTimeline.isEmpty || !vehicle.sortedFillupsArray.isEmpty
     }
 
     private var searchResults: [VehicleHistoryYear] {
@@ -117,7 +121,6 @@ struct VehicleHistoryView: View {
     private func refreshHistory() {
         // Refresh only after returning, keeping the active navigation links stable during deletion.
         years = VehicleHistoryData.years(for: vehicle, selectedTypes: selectedTypes)
-        let hasEvents = !vehicle.serviceAndRepairTimeline.isEmpty || !vehicle.sortedFillupsArray.isEmpty
         if hasShownHistory && !hasEvents {
             dismiss()
         }
