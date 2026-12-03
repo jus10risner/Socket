@@ -106,6 +106,7 @@ struct RepairsListView: View {
                 }
                 .pickerStyle(.menu)
                 .tint(.primary)
+                .frame(width: 30, height: 30)
                 .accessibilityValue(grouping.title)
             }
 
