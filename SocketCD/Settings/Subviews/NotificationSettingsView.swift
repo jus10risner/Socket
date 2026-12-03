@@ -103,14 +103,14 @@ private struct MaintenanceDueAlertsSection: View {
 
     var body: some View {
         Section {
-            LabeledContent("Distance before due") {
+            LabeledContent("Distance Before Due") {
                 NumericInput("Distance", value: $distanceBeforeMaintenance, focus: $focusedField, field: .distanceAlert)
                     .fontWeight(.medium)
             }
             .contentShape(Rectangle())
             .onTapGesture { focusedField = .distanceAlert }
             
-            LabeledContent("Days before due") {
+            LabeledContent("Days Before Due") {
                 NumericInput("Days", value: $daysBeforeMaintenance, focus: $focusedField, field: .daysAlert)
                     .fontWeight(.medium)
             }
@@ -151,7 +151,7 @@ private struct OdometerUpdatesSection: View {
             .tint(.accent)
             
             if isEnabled {
-                LabeledContent("Days without update") {
+                LabeledContent("Days Without Update") {
                     NumericInput("Days", value: $intervalDays, focus: $focusedField, field: .odometerAlert)
                         .fixedSize(horizontal: true, vertical: false)
                         .multilineTextAlignment(.trailing)

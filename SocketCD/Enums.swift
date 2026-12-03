@@ -54,18 +54,18 @@ enum FillupCostTypes: String, CaseIterable {
     var title: LocalizedStringResource {
         switch self {
         case .total:
-            "Total cost"
+            "Total Cost"
         case .perUnit:
-            "Cost per unit"
+            "Cost Per Unit"
         }
     }
 
     var verificationDescription: LocalizedStringResource {
         switch self {
         case .total:
-            "Shows the per-unit cost, calculated from your input, when logging a fill-up."
+            "Also show the price per unit when adding a fill-up."
         case .perUnit:
-            "Shows the total cost, calculated from your input, when logging a fill-up."
+            "Also show the total cost when adding a fill-up."
         }
     }
 }
