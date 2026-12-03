@@ -29,7 +29,7 @@ class AppSettingsStore: ObservableObject {
         willSet { objectWillChange.send() }
     }
     
-    @AppStorage("showCalculatedCost") var showCalculatedCost: Bool = false { // Determines whether to show total or per-unit cost alongside the fillupCostType preference
+    @AppStorage("showCalculatedCost") var showCalculatedCost: Bool = true { // Determines whether to show total or per-unit cost alongside the fillupCostType preference
         willSet { objectWillChange.send() }
     }
     

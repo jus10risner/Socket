@@ -57,7 +57,16 @@ struct AddEditFillupView: View {
                     }
                     
                     LabeledContent {
-                        NumericInput("Optional", value: $draftFillup.cost.zeroAsNil, focus: $focusedField, field: .cost)
+                        NumericInput("Optional", value: $draftFillup.cost.zeroAsNil, focus: $focusedField, field: .cost) { value, locale in
+                            let formatter = NumberFormatter()
+                            formatter.numberStyle = .currency
+                            formatter.locale = locale
+                            let maximumDigits = settings.fillupCostType == .perUnit ? max(3, formatter.maximumFractionDigits) : formatter.maximumFractionDigits
+                            let scale = pow(10.0, Double(maximumDigits))
+                            let displayValue = (value * scale).rounded() / scale
+                            let minimumDigits = displayValue.rounded(.towardZero) == displayValue ? 0 : formatter.minimumFractionDigits
+                            return displayValue.formatted(.number.grouping(.never).precision(.fractionLength(minimumDigits...maximumDigits)).locale(locale))
+                        }
                             .foregroundStyle(Color.primary)
                             .multilineTextAlignment(.trailing)
                     } label: {
@@ -213,11 +222,12 @@ struct AddEditFillupView: View {
     private var calculatedCost: String {
         guard let cost = draftFillup.cost, cost.isFinite,
               let volume = draftFillup.volume, volume.isFinite, volume > 0 else {
-            return 0.0.asCurrency(trimTrailingZeros: true)
+            return "—"
         }
 
         let amount = settings.fillupCostType == .perUnit ? cost * volume : cost / volume
-        return (amount.isFinite ? amount : 0).asCurrency(trimTrailingZeros: true)
+        guard amount.isFinite else { return "—" }
+        return amount.asCurrency(trimTrailingZeros: true)
     }
 
     private var hasDuplicateOdometer: Bool {

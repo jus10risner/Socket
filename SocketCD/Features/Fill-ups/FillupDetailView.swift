@@ -29,7 +29,7 @@ struct FillupDetailView: View {
                 )
                 
                 if let cost = fillup.pricePerUnit, cost != 0 {
-                    LabeledContent("Cost per \(fillup.volumeUnit.singularName)", value: cost.asCurrency(preservePrecision: true))
+                    LabeledContent("Cost per \(fillup.volumeUnit.singularName)", value: cost.asFuelPrice())
                 }
             }
             
@@ -63,7 +63,7 @@ struct FillupDetailView: View {
                 .accessibilityElement(children: .combine)
                 
                 if let cost = fillup.totalCost, cost != 0 {
-                    LabeledContent("Total Cost", value: cost.asCurrency())
+                    LabeledContent("Total Cost", value: cost.asCurrency(trimTrailingZeros: true))
                 }
             }
             

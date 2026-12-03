@@ -30,15 +30,17 @@ struct NumericInput<Value: NumericInputValue, Field: Hashable>: View {
     private let title: LocalizedStringKey
     private let focus: FocusState<Field?>.Binding
     private let field: Field
+    private let formatValue: (Value, Locale) -> String
     @State private var text = ""
     @State private var initialized = false
     @State private var showingError = false
 
-    init(_ title: LocalizedStringKey, value: Binding<Value?>, focus: FocusState<Field?>.Binding, field: Field) {
+    init(_ title: LocalizedStringKey, value: Binding<Value?>, focus: FocusState<Field?>.Binding, field: Field, formatValue: @escaping (Value, Locale) -> String = { $0.inputText(locale: $1) }) {
         self.title = title
         _value = value
         self.focus = focus
         self.field = field
+        self.formatValue = formatValue
     }
 
     // Settings have nonoptional values: retain the last valid setting on invalid input.
@@ -110,13 +112,13 @@ struct NumericInput<Value: NumericInputValue, Field: Hashable>: View {
         }
         .onAppear {
             guard !initialized else { return }
-            text = value?.inputText(locale: locale) ?? ""
+            text = value.map { formatValue($0, locale) } ?? ""
             initialized = true
         }
         .onChange(of: value) { _, newValue in
             // Reflect external changes without replacing invalid or unfinished input.
             if newValue != parsedValue {
-                text = newValue?.inputText(locale: locale) ?? ""
+                text = newValue.map { formatValue($0, locale) } ?? ""
                 showingError = false
             }
         }
