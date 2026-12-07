@@ -13,8 +13,6 @@ struct ICloudSettingsView: View {
 
     var body: some View {
         Form {
-            header
-            
             ICloudStatusSection(
                 accountStatus: monitor.accountStatus,
                 hasRecentError: monitor.hasRecentError,
@@ -29,29 +27,6 @@ struct ICloudSettingsView: View {
             monitor.refreshHistory()
         }
     }
-    
-    private var header: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "icloud.fill")
-                .font(.system(size: 50))
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [.cyan, .blue],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-                .dynamicTypeSize(.medium)
-                .accessibilityHidden(true)
-                
-                Text("Your data is stored in iCloud and stays up to date across your devices when you’re signed in to the same Apple Account.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-    }
 }
 
 private struct ICloudStatusSection: View {
@@ -62,49 +37,55 @@ private struct ICloudStatusSection: View {
 
     var body: some View {
         Section {
-            LabeledContent("Status") {
-                HStack {
-                    Image(systemName: "circle.fill")
-                        .foregroundStyle(color.gradient)
-                        .accessibilityHidden(true)
-                    
-                    Text(title)
-                }
-            }
+            header
             
             SyncActivityRow(
                 date: lastActivity,
                 isSyncing: isSyncing
             )
-        } footer: {
-            if let detail {
-                Text(detail)
-            }
         }
+    }
+    
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Image(systemName: "circle.fill")
+                    .foregroundStyle(color.gradient)
+                    .font(.system(size: 10))
+                    .accessibilityHidden(true)
+
+                Text(title)
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+            }
+
+            Text(detail)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 4)
     }
 
     private var title: LocalizedStringKey {
         switch accountStatus {
         case nil: "Checking iCloud"
-        case .noAccount: "Not Connected"
-        case .restricted: "Restricted"
-        case .temporarilyUnavailable: "Unavailable"
+        case .noAccount: "iCloud Not Connected"
+        case .restricted: "iCloud Restricted"
+        case .temporarilyUnavailable: "iCloud Unavailable"
         case .available where hasRecentError: "Sync Issue"
         case .available where lastActivity == nil: "Waiting for iCloud"
-        case .available: "Available"
-        default: "Unknown"
+        case .available: "Sync Available"
+        default: "iCloud Status Unknown"
         }
     }
 
-    private var detail: LocalizedStringKey? {
+    private var detail: LocalizedStringKey {
         switch accountStatus {
-        case nil: nil
-        case .noAccount: "Sign in to iCloud in Settings to sync your data. Items already in your account will sync to Socket."
+        case nil: "Checking whether iCloud is available for Socket."
+        case .noAccount: "Sign in to your Apple Account in Settings to enable iCloud. Existing vehicle data in iCloud can sync to Socket."
         case .restricted: "This device or account restricts access to iCloud."
         case .temporarilyUnavailable: "Your iCloud account is temporarily unavailable."
-        case .available where hasRecentError: "A recent sync didn't finish. Check your connection and make sure iCloud is enabled for Socket."
-        case .available where lastActivity != nil: nil
-        case .available: "Sync may take some time. Make sure iCloud is enabled for Socket in Settings."
+        case .available: "Socket stores your data securely in iCloud and keeps it up to date across your devices. Changes may take some time to sync."
         default: "Socket couldn't check your iCloud account. Try again later."
         }
     }
