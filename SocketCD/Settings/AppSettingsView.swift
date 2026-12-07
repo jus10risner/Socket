@@ -18,50 +18,56 @@ struct AppSettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("General") {
+                Section {
                     NavigationLink(destination: FuelCostSettingsView()) {
                         rowLabel(title: "Fuel Cost", symbol: "fuelpump")
                     }
                     
                     NavigationLink(destination: NotificationSettingsView()) {
-                        rowLabel(title: "Notifications", symbol: "app.badge")
+                        rowLabel(title: "Notifications", symbol: "bell.badge")
                     }
                     
-                }
-                
-                Section("Styling") {
-                    NavigationLink(destination: AccentColorSelectorView()) {
-                        rowLabel(title: "Accent Color", symbol: "paintbrush")
-                    }
-                    
-                    NavigationLink(destination: AppIconSelectorView()) {
-                        rowLabel(title: "App Icon", symbol: "app")
-                    }
-                    
-                    NavigationLink(destination: appearanceSettings) {
-                        rowLabel(title: "Appearance", symbol: "circle.lefthalf.filled")
-                    }
-                    
-                    NavigationLink(destination: vehicleListSettings) {
-                        rowLabel(title: "Vehicle List Style", symbol: "rectangle.grid.1x2")
+                    NavigationLink(destination: ICloudSettingsView()) {
+                        rowLabel(title: "iCloud Sync", symbol: "icloud")
                     }
                 }
                 
                 Section {
-                    Link(destination: URL(string: "https://apps.apple.com/us/app/socket-car-care-tracker/id6502462009?action=write-review")!, label: {
-                        rowLabel(title: "Rate on the App Store", symbol: "star")
-                    })
+                    NavigationLink(destination: appearanceSettings) {
+                        rowLabel(title: "Appearance", symbol: "circle.lefthalf.filled")
+                    }
                     
+                    NavigationLink(destination: vehicleCardsSettings) {
+                        rowLabel(title: "Vehicle Cards", symbol: "rectangle.grid.1x2")
+                    }
+                    
+                    NavigationLink(destination: AppIconSelectorView()) {
+                        rowLabel(title: "App Icon", symbol: "app.dashed")
+                    }
+                }
+                
+                Section {
                     sendFeedbackButton
+                    
+                    Link(destination: URL(string: "https://apps.apple.com/us/app/socket-car-care-tracker/id6502462009?action=write-review")!, label: {
+                        LabeledContent {
+                            Image(systemName: "arrow.up.forward")
+                                .accessibilityHidden(true)
+                        } label: {
+                            rowLabel(title: "Review Socket", symbol: "star")
+                        }
+                    })
                     
                     ShareLink(item: appStoreURL) {
                         rowLabel(title: "Share Socket", symbol: "square.and.arrow.up")
                     }
-                } header: {
-                    Text("More")
-                } footer: {
-                    Text("Version \(AppInfo().version)")
                 }
+                
+                Text("Version \(AppInfo().version)")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -86,13 +92,14 @@ struct AppSettingsView: View {
     // Navigates to App Theme settings
     private var appearanceSettings: some View {
         List {
-            Section(footer: Text("Switch between light and dark, or follow your device.")) {
+            Section {
                 Picker("Appearance Selection", selection: $settings.appAppearance) {
                     ForEach(AppearanceOptions.allCases, id: \.self) {
                         Text($0.rawValue.capitalized)
                     }
                 }
                 .labelsHidden()
+                .pickerStyle(.inline)
                 .onChange(of: settings.appAppearance) {
                     AppearanceController.shared.setAppearance()
                 }
@@ -102,25 +109,24 @@ struct AppSettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
     
-    private var vehicleListSettings: some View {
+    private var vehicleCardsSettings: some View {
         List {
-            Section(footer: Text("Choose how cards appear in the Vehicles list.")) {
-                Picker("Vehicle List Style", selection: Binding(
-                    get: { settings.vehicleListShouldBeCompact },
-                    set: { settings.vehicleListIsCompact = $0 }
-                )) {
+            Section {
+                Picker("Vehicle Card Size", selection: $settings.vehicleListIsCompact) {
+                    Text("Large")
+                        .tag(false)
+                    
                     Text("Compact")
                         .tag(true)
-                    
-                    Text("Regular")
-                        .tag(false)
                 }
                 .labelsHidden()
+                .pickerStyle(.inline)
+            } footer: {
+                Text("Applies on iPhone and compact windows. Card size is set automatically in the sidebar.")
             }
         }
-        .navigationTitle("Vehicle List Style")
+        .navigationTitle("Vehicle Cards")
         .navigationBarTitleDisplayMode(.inline)
-        .pickerStyle(.inline)
     }
     
     // Launches Mail Composer, if email has been set up
