@@ -12,6 +12,7 @@ import UIKit
 struct VehicleColorPicker: View {
     @Environment(\.self) private var environment
     @Binding var selectedColor: Color
+    var isColorSelected = true
     var onButtonTap: () -> Void = {}
     @State private var showingPalette = false
 
@@ -37,7 +38,7 @@ struct VehicleColorPicker: View {
             onButtonTap()
             showingPalette = true
         } label: {
-            Label("Choose Color", systemImage: "paintpalette")
+            Label("Choose Color", systemImage: "paintpalette.fill")
                 .labelStyle(.iconOnly)
         }
         .accessibilityHint("Shows preset colors and a custom color picker")
@@ -55,13 +56,13 @@ struct VehicleColorPicker: View {
                         Button {
                             selectedColor = preset.color
                         } label: {
-                            swatch(preset.color, isSelected: selectedPreset == preset.color)
+                            swatch(preset.color, isSelected: isColorSelected && selectedPreset == preset.color)
                                 .frame(width: 44, height: 44)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(Text(preset.name))
-                        .accessibilityAddTraits(selectedPreset == preset.color ? .isSelected : [])
+                        .accessibilityAddTraits(isColorSelected && selectedPreset == preset.color ? .isSelected : [])
                     }
                     
                     if row == presetRows.count - 1 {
@@ -72,6 +73,15 @@ struct VehicleColorPicker: View {
                         .frame(width: CustomColorWell.nativeSize.width, height: CustomColorWell.nativeSize.height)
                         .scaleEffect(32 / CustomColorWell.nativeSize.width)
                         .frame(width: 44, height: 44)
+                        .overlay {
+                            if isColorSelected && selectedPreset == nil {
+                                Circle()
+                                    .strokeBorder(.secondary, lineWidth: 2)
+                                    .frame(width: 44, height: 44)
+                                    .allowsHitTesting(false)
+                            }
+                        }
+                        .accessibilityAddTraits(isColorSelected && selectedPreset == nil ? .isSelected : [])
                     }
                 }
             }
@@ -93,8 +103,8 @@ struct VehicleColorPicker: View {
             }
             .overlay {
                 Circle()
-                    .strokeBorder(.quaternary, lineWidth: isSelected ? 2 : 0)
-                    .frame(width: 40, height: 40)
+                    .strokeBorder(.secondary, lineWidth: isSelected ? 2 : 0)
+                    .frame(width: 44, height: 44)
             }
             .accessibilityHidden(true)
     }

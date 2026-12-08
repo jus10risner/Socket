@@ -77,7 +77,7 @@ struct AddEditVehicleImageView: View {
     private var vehicleImage: some View {
         ZStack {
             if let carPhoto = draftVehicle.photo {
-                VehicleImageView(carPhoto: carPhoto)
+                VehiclePhotoCrossfadeView(photo: carPhoto)
                     .transition(.opacity)
                     .zIndex(1)
             } else {
@@ -97,11 +97,9 @@ struct AddEditVehicleImageView: View {
     
     private var customizationButtons: some View {
         HStack(spacing: 20) {
-            if draftVehicle.photo == nil {
-                VehicleColorPicker(selectedColor: $draftVehicle.selectedColor, onButtonTap: onButtonTap)
-            }
+            VehicleColorPicker(selectedColor: selectedColor, isColorSelected: draftVehicle.photo == nil, onButtonTap: onButtonTap)
             
-            Menu(draftVehicle.photo == nil ? "Add Photo" : "Change Photo", systemImage: "photo") {
+            Menu {
                 Button("Choose Photo", systemImage: "photo") {
                     onButtonTap()
                     showingPhotosPicker = true
@@ -113,22 +111,26 @@ struct AddEditVehicleImageView: View {
                         await cameraViewModel.requestCameraAccessAndAvailability()
                     }
                 }
-            }
-            
-            if draftVehicle.photo != nil {
-                Button("Remove Photo", systemImage: "xmark") {
-                    draftVehicle.photo = nil
-                }
-                .tint(nil)
+            } label: {
+                Label("Select Photo", systemImage: "photo")
             }
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.bordered)
         .buttonBorderShape(.circle)
         .controlSize(.large)
-        .animation(reduceMotion ? nil : .spring, value: draftVehicle.photo != nil)
     }
     
+    private var selectedColor: Binding<Color> {
+        Binding {
+            draftVehicle.selectedColor
+        } set: { color in
+            selectedImage = nil
+            draftVehicle.selectedColor = color
+            draftVehicle.photo = nil
+        }
+    }
+
     // MARK: - Methods
     
     private func saveCapturedPhoto() {
@@ -172,6 +174,51 @@ struct AddEditVehicleImageView: View {
         } catch {
             guard !Task.isCancelled, selectedImage == item else { return }
             showingPhotoError = true
+        }
+    }
+}
+
+private struct VehiclePhotoCrossfadeView: View {
+    let photo: Photo
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var displayedImage: UIImage?
+    @State private var imageVersion = 0
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                if let displayedImage {
+                    Image(uiImage: displayedImage)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .clipped()
+                        .id(imageVersion)
+                        .transition(.opacity)
+                        .zIndex(Double(imageVersion))
+                }
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+        }
+        .accessibilityHidden(true)
+        .task(id: photo.objectID) {
+            let photoID = photo.objectID
+            let image = await PhotoImageLoader.shared.image(
+                forKey: photoID.uriRepresentation().absoluteString,
+                data: photo.imageData,
+                maximumPixelSize: 1_200
+            )
+
+            guard !Task.isCancelled, photo.objectID == photoID, let image else { return }
+            if displayedImage == nil {
+                displayedImage = image
+            } else {
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+                    displayedImage = image
+                    imageVersion += 1
+                }
+            }
         }
     }
 }
