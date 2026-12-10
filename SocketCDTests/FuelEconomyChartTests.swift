@@ -431,6 +431,109 @@ struct FuelEconomyChartTests {
         #expect(abs((fillup.totalCost ?? 0) - originalCost) < 0.000_001)
     }
 
+    @Test func litersCanBeUsedWithEitherGallonsBasedFuelEconomy() {
+        let controller = TestDataController()
+        let vehicle = Vehicle(context: controller.context)
+        vehicle.distanceUnit = .miles
+        vehicle.volumeUnit = .liters
+        vehicle.fuelEconomyUnit = .mpg
+        let first = Fillup(context: controller.context)
+        first.vehicle = vehicle
+        first.date = Date(timeIntervalSince1970: 1)
+        first.odometer = 100
+        first.volume = 10
+        first.fillType = .fullTank
+        let second = Fillup(context: controller.context)
+        second.vehicle = vehicle
+        second.date = Date(timeIntervalSince1970: 2)
+        second.odometer = 200
+        second.volume = 10
+        second.fillType = .fullTank
+
+        #expect(abs(second.fuelEconomy() - 37.85411784) < 0.000_001)
+        vehicle.fuelEconomyUnit = .mpgImperial
+        #expect(abs(second.fuelEconomy() - 45.4609) < 0.000_001)
+        #expect(second.volume == 10)
+    }
+
+    @Test func correctingUnitsCanKeepDistancesAndConvertFuelIndependently() {
+        let controller = TestDataController()
+        let context = controller.context
+        let vehicle = Vehicle(context: context)
+        vehicle.name = "Car"
+        vehicle.distanceUnit = .miles
+        vehicle.volumeUnit = .usGallons
+        vehicle.fuelEconomyUnit = .mpg
+        vehicle.odometer = 100
+        let fillup = Fillup(context: context)
+        fillup.vehicle = vehicle
+        fillup.odometer = 90
+        fillup.volume = 10
+        fillup.pricePerUnit = 4
+        let service = Service(context: context)
+        service.vehicle = vehicle
+        service.distanceInterval = 5_000
+
+        let draft = DraftVehicle(vehicle: vehicle)
+        draft.setDistanceUnit(.kilometers)
+        #expect(draft.odometer == 161)
+        draft.setConvertDistanceValues(false)
+        #expect(draft.odometer == 100)
+        draft.volumeUnit = .liters
+        #expect(vehicle.updateAndSave(draftVehicle: draft))
+
+        #expect(vehicle.distanceUnit == .kilometers)
+        #expect(vehicle.odometer == 100)
+        #expect(fillup.odometer == 90)
+        #expect(service.distanceInterval == 5_000)
+        #expect(vehicle.volumeUnit == .liters)
+        #expect(abs(fillup.volume - 37.85411784) < 0.000_001)
+        #expect(abs((fillup.totalCost ?? 0) - 40) < 0.000_001)
+    }
+
+    @Test func correctingVolumeKeepsFuelAndPriceWhileConvertingDistance() {
+        let controller = TestDataController()
+        let context = controller.context
+        let vehicle = Vehicle(context: context)
+        vehicle.name = "Car"
+        vehicle.distanceUnit = .miles
+        vehicle.volumeUnit = .usGallons
+        vehicle.fuelEconomyUnit = .mpg
+        vehicle.odometer = 100
+        let fillup = Fillup(context: context)
+        fillup.vehicle = vehicle
+        fillup.odometer = 90
+        fillup.volume = 9.283
+        fillup.pricePerUnit = 1.53
+
+        let draft = DraftVehicle(vehicle: vehicle)
+        draft.setDistanceUnit(.kilometers)
+        draft.volumeUnit = .liters
+        draft.convertVolumeValues = false
+        #expect(vehicle.updateAndSave(draftVehicle: draft))
+
+        #expect(vehicle.odometer == 161)
+        #expect(fillup.odometer == 145)
+        #expect(fillup.volume == 9.283)
+        #expect(fillup.pricePerUnit == 1.53)
+        #expect(vehicle.volumeUnit == .liters)
+    }
+
+    @Test func changingConversionChoicePreservesAnEditedOdometer() {
+        let controller = TestDataController()
+        let vehicle = Vehicle(context: controller.context)
+        vehicle.name = "Car"
+        vehicle.distanceUnit = .miles
+        vehicle.odometer = 100
+        let draft = DraftVehicle(vehicle: vehicle)
+        draft.setDistanceUnit(.kilometers)
+        draft.odometer = 170
+        draft.setConvertDistanceValues(false)
+        #expect(draft.odometer == 170)
+        #expect(vehicle.updateAndSave(draftVehicle: draft))
+        #expect(vehicle.odometer == 170)
+    }
+
     @Test func fuelVolumeRoundTripRetainsEnteredValueForDetailAndEditing() {
         let controller = TestDataController()
         let context = controller.context

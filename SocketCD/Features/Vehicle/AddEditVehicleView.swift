@@ -27,7 +27,6 @@ struct AddEditVehicleView: View {
     @State private var didSetInitialFocus = false
     @State private var showingDuplicateNameError = false
     @State private var showingDeleteAlert = false
-    @State private var showingMeasurementMigrationAlert = false
     @State private var showingSaveError = false
     @State private var odometerWarning: OdometerWarning?
     @State private var showingUnitsSelection = false
@@ -130,19 +129,6 @@ struct AddEditVehicleView: View {
             } message: {
                 Text("Permanently delete this vehicle and all of its records? This action cannot be undone.")
             }
-            .alert("Change Units?", isPresented: $showingMeasurementMigrationAlert) {
-                Button("Change Units") {
-                    focusedField = nil
-                    performVehicleSave()
-                }
-                Button("Cancel", role: .cancel) { focusedField = nil }
-            } message: {
-                if draftVehicle.legacyDistanceUnit != draftVehicle.distanceUnit {
-                    Text("Update Socket on your other devices before continuing to keep vehicle data accurate. Distances will be rounded to whole numbers.")
-                } else {
-                    Text("Update Socket on your other devices before continuing to keep vehicle data accurate.")
-                }
-            }
             .alert("Unable to Save Changes", isPresented: $showingSaveError) {
                 Button("OK", role: .cancel) { focusedField = nil }
             } message: {
@@ -153,7 +139,7 @@ struct AddEditVehicleView: View {
                 entered: draftVehicle.odometer,
                 current: currentOdometerInSelectedUnit,
                 distanceUnit: draftVehicle.distanceUnit.abbreviated,
-                onConfirm: confirmMeasurementMigrationIfNeeded
+                onConfirm: performVehicleSave
             )
         }
         .tint(nil)
@@ -183,6 +169,7 @@ struct AddEditVehicleView: View {
 
     private var currentOdometerInSelectedUnit: Int? {
         guard let vehicle else { return nil }
+        guard draftVehicle.convertDistanceValues else { return vehicle.odometer }
 
         let sourceUnit = draftVehicle.legacyDistanceUnit
         let kilometers = MeasurementConverter.kilometers(
@@ -231,15 +218,7 @@ struct AddEditVehicleView: View {
             return
         }
 
-        confirmMeasurementMigrationIfNeeded()
-    }
-
-    private func confirmMeasurementMigrationIfNeeded() {
-        if vehicle != nil, draftVehicle.shouldMigrateMeasurements {
-            showingMeasurementMigrationAlert = true
-        } else {
-            performVehicleSave()
-        }
+        performVehicleSave()
     }
 
     private func performVehicleSave() {
@@ -289,6 +268,10 @@ struct AddEditVehicleView: View {
 
 private struct VehicleUnitsView: View {
     @ObservedObject var draftVehicle: DraftVehicle
+    @State private var pendingDistanceUnit: DistanceUnits?
+    @State private var pendingVolumeUnit: VolumeUnits?
+    @State private var showingDistanceChoice = false
+    @State private var showingVolumeChoice = false
 
     var body: some View {
         Form {
@@ -299,7 +282,7 @@ private struct VehicleUnitsView: View {
                     }
                 }
 
-                Picker("Fuel Volume", selection: $draftVehicle.volumeUnit) {
+                Picker("Fuel Volume", selection: displayVolumeUnit) {
                     ForEach(VolumeUnits.allCases, id: \.self) { unit in
                         Text(unit.settingsName).tag(unit)
                     }
@@ -312,6 +295,22 @@ private struct VehicleUnitsView: View {
                             .accessibilityLabel(unit.fullName)
                     }
                 }
+            }
+
+            if draftVehicle.shouldMigrateMeasurements {
+                Section {
+                    Label {
+                        if draftVehicle.distanceUnit != draftVehicle.legacyDistanceUnit && draftVehicle.convertDistanceValues {
+                            Text("Update Socket on your other devices to keep vehicle data accurate. Converted distances are rounded to whole numbers.")
+                        } else {
+                            Text("Update Socket on your other devices to keep vehicle data accurate.")
+                        }
+                    } icon: {
+                        Image(systemName: "info.circle")
+                    }
+                        .foregroundStyle(.secondary)
+                }
+                .transition(.opacity)
             }
 
             if draftVehicle.needsLegacyUnitConfirmation && draftVehicle.shouldMigrateMeasurements {
@@ -328,15 +327,36 @@ private struct VehicleUnitsView: View {
                         }
                     }
                 } header: {
-                    Text("Please confirm the units used for this vehicle’s existing records so Socket can safely convert them to your preferred units.")
+                    Text("Confirm the units used for this vehicle’s existing records.")
                         .font(.body)
                 }
                 .textCase(nil)
             }
+
         }
         .animation(.default, value: draftVehicle.shouldMigrateMeasurements)
         .navigationTitle("Units")
         .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: showingDistanceChoice) { _, showing in
+            if !showing { pendingDistanceUnit = nil }
+        }
+        .onChange(of: showingVolumeChoice) { _, showing in
+            if !showing { pendingVolumeUnit = nil }
+        }
+        .alert("Change Distance Unit", isPresented: $showingDistanceChoice) {
+            Button("Convert Records") { applyDistanceChoice(convert: true) }
+            Button("Keep Original Numbers") { applyDistanceChoice(convert: false) }
+            Button("Cancel", role: .cancel) { pendingDistanceUnit = nil }
+        } message: {
+            Text("Do you want to convert your existing records to the new unit, or keep your original numbers and only change the unit label? Converted distances are rounded to whole numbers.")
+        }
+        .alert("Change Fuel Volume Unit", isPresented: $showingVolumeChoice) {
+            Button("Convert Records") { applyVolumeChoice(convert: true) }
+            Button("Keep Original Numbers") { applyVolumeChoice(convert: false) }
+            Button("Cancel", role: .cancel) { pendingVolumeUnit = nil }
+        } message: {
+            Text("Do you want to convert your existing records to the new unit, or keep your original numbers and only change the unit label?")
+        }
     }
 
     private var legacyDistanceUnit: Binding<DistanceUnits> {
@@ -349,10 +369,46 @@ private struct VehicleUnitsView: View {
 
     private var displayDistanceUnit: Binding<DistanceUnits> {
         Binding {
-            draftVehicle.distanceUnit
+            pendingDistanceUnit ?? draftVehicle.distanceUnit
         } set: {
-            draftVehicle.setDistanceUnit($0)
+            guard $0 != draftVehicle.distanceUnit else { return }
+            if draftVehicle.isExistingVehicle && $0 != draftVehicle.legacyDistanceUnit {
+                pendingDistanceUnit = $0
+                showingDistanceChoice = true
+            } else {
+                draftVehicle.setDistanceUnit($0)
+                draftVehicle.setConvertDistanceValues(true)
+            }
         }
+    }
+
+    private var displayVolumeUnit: Binding<VolumeUnits> {
+        Binding {
+            pendingVolumeUnit ?? draftVehicle.volumeUnit
+        } set: {
+            guard $0 != draftVehicle.volumeUnit else { return }
+            if draftVehicle.isExistingVehicle && $0 != draftVehicle.legacyVolumeUnit {
+                pendingVolumeUnit = $0
+                showingVolumeChoice = true
+            } else {
+                draftVehicle.volumeUnit = $0
+                draftVehicle.convertVolumeValues = true
+            }
+        }
+    }
+
+    private func applyDistanceChoice(convert: Bool) {
+        guard let unit = pendingDistanceUnit else { return }
+        draftVehicle.setConvertDistanceValues(convert)
+        draftVehicle.setDistanceUnit(unit)
+        pendingDistanceUnit = nil
+    }
+
+    private func applyVolumeChoice(convert: Bool) {
+        guard let unit = pendingVolumeUnit else { return }
+        draftVehicle.convertVolumeValues = convert
+        draftVehicle.volumeUnit = unit
+        pendingVolumeUnit = nil
     }
 }
 

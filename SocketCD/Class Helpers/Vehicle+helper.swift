@@ -203,13 +203,14 @@ extension Vehicle {
         guard let context = managedObjectContext else { return false }
         let colorComponents = UIColor(draftVehicle.selectedColor).cgColor.components
         let originalDisplayedOdometer = odometer
-        let expectedUneditedOdometer = Int(MeasurementConverter.distance(
+        let convertedOdometer = Int(MeasurementConverter.distance(
             fromKilometers: MeasurementConverter.kilometers(
                 from: Double(originalDisplayedOdometer),
                 unit: draftVehicle.legacyDistanceUnit
             ),
             unit: draftVehicle.distanceUnit
         ).rounded())
+        let expectedUneditedOdometer = draftVehicle.convertDistanceValues ? convertedOdometer : originalDisplayedOdometer
         let odometerWasEdited = draftVehicle.odometer != expectedUneditedOdometer
         
         self.name = draftVehicle.name
@@ -217,8 +218,8 @@ extension Vehicle {
             convertMeasurements(
                 from: draftVehicle.legacyDistanceUnit,
                 volumeUnit: draftVehicle.legacyVolumeUnit,
-                to: draftVehicle.distanceUnit,
-                targetVolumeUnit: draftVehicle.volumeUnit
+                to: draftVehicle.convertDistanceValues ? draftVehicle.distanceUnit : draftVehicle.legacyDistanceUnit,
+                targetVolumeUnit: draftVehicle.convertVolumeValues ? draftVehicle.volumeUnit : draftVehicle.legacyVolumeUnit
             )
             distanceUnit = draftVehicle.distanceUnit
             volumeUnit = draftVehicle.volumeUnit
