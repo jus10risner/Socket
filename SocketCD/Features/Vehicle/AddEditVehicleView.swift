@@ -130,14 +130,18 @@ struct AddEditVehicleView: View {
             } message: {
                 Text("Permanently delete this vehicle and all of its records? This action cannot be undone.")
             }
-            .alert("Update Units?", isPresented: $showingMeasurementMigrationAlert) {
-                Button("Update") {
+            .alert("Change Units?", isPresented: $showingMeasurementMigrationAlert) {
+                Button("Change Units") {
                     focusedField = nil
                     performVehicleSave()
                 }
                 Button("Cancel", role: .cancel) { focusedField = nil }
             } message: {
-                Text("Make sure your other devices are running iOS 18.5 or later with the latest version of Socket. Older versions may display this vehicle’s data incorrectly after updating.")
+                if draftVehicle.legacyDistanceUnit != draftVehicle.distanceUnit {
+                    Text("Update Socket on your other devices before continuing to keep vehicle data accurate. Distances will be rounded to whole numbers.")
+                } else {
+                    Text("Update Socket on your other devices before continuing to keep vehicle data accurate.")
+                }
             }
             .alert("Unable to Save Changes", isPresented: $showingSaveError) {
                 Button("OK", role: .cancel) { focusedField = nil }
@@ -180,9 +184,7 @@ struct AddEditVehicleView: View {
     private var currentOdometerInSelectedUnit: Int? {
         guard let vehicle else { return nil }
 
-        let sourceUnit = vehicle.usesCanonicalMeasurements
-            ? vehicle.distanceUnit
-            : draftVehicle.legacyDistanceUnit
+        let sourceUnit = draftVehicle.legacyDistanceUnit
         let kilometers = MeasurementConverter.kilometers(
             from: Double(vehicle.odometer),
             unit: sourceUnit
@@ -196,7 +198,7 @@ struct AddEditVehicleView: View {
     
     private var unitDescription: String {
         let distance = draftVehicle.distanceUnit.rawValue.capitalized
-        let volume = draftVehicle.volumeUnit == .liters ? "Liters" : "Gallons"
+        let volume = draftVehicle.volumeUnit.settingsName
 
         return "\(distance), \(volume), \(draftVehicle.fuelEconomyUnit.settingsName)"
     }
@@ -233,7 +235,7 @@ struct AddEditVehicleView: View {
     }
 
     private func confirmMeasurementMigrationIfNeeded() {
-        if vehicle?.usesCanonicalMeasurements == false, draftVehicle.shouldMigrateMeasurements {
+        if vehicle != nil, draftVehicle.shouldMigrateMeasurements {
             showingMeasurementMigrationAlert = true
         } else {
             performVehicleSave()
@@ -268,7 +270,6 @@ struct AddEditVehicleView: View {
         newVehicle.distanceUnit = draftVehicle.distanceUnit
         newVehicle.volumeUnit = draftVehicle.volumeUnit
         newVehicle.fuelEconomyUnit = draftVehicle.fuelEconomyUnit
-        newVehicle.markMeasurementsAsCanonical()
         newVehicle.odometer = draftVehicle.odometer ?? 0
         newVehicle.recordOdometerActivity()
         newVehicle.colorComponents = colorComponents
@@ -313,9 +314,9 @@ private struct VehicleUnitsView: View {
                 }
             }
 
-            if draftVehicle.shouldMigrateMeasurements {
+            if draftVehicle.needsLegacyUnitConfirmation && draftVehicle.shouldMigrateMeasurements {
                 Section {
-                    Picker("Distance", selection: $draftVehicle.legacyDistanceUnit) {
+                    Picker("Distance", selection: legacyDistanceUnit) {
                         ForEach(DistanceUnits.allCases, id: \.self) { unit in
                             Text(unit.rawValue.capitalized).tag(unit)
                         }
@@ -336,6 +337,14 @@ private struct VehicleUnitsView: View {
         .animation(.default, value: draftVehicle.shouldMigrateMeasurements)
         .navigationTitle("Units")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var legacyDistanceUnit: Binding<DistanceUnits> {
+        Binding {
+            draftVehicle.legacyDistanceUnit
+        } set: {
+            draftVehicle.setLegacyDistanceUnit($0)
+        }
     }
 
     private var displayDistanceUnit: Binding<DistanceUnits> {

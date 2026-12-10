@@ -36,8 +36,8 @@ extension Fillup {
     }
     
     var odometer: Int {
-        get { displayedDistance(storedOdometer) }
-        set { storedOdometer = canonicalDistance(newValue) }
+        get { Int(storedOdometer) }
+        set { storedOdometer = Int64(newValue) }
     }
 
     private var storedOdometer: Int64 {
@@ -46,15 +46,8 @@ extension Fillup {
     }
     
     var volume: Double {
-        get {
-            guard vehicle?.usesCanonicalMeasurements == true else { return storedVolume }
-            return MeasurementConverter.volume(fromLiters: storedVolume, unit: vehicle?.volumeUnit ?? .liters)
-        }
-        set {
-            storedVolume = vehicle?.usesCanonicalMeasurements == true
-                ? MeasurementConverter.liters(from: newValue, unit: vehicle?.volumeUnit ?? .liters)
-                : newValue
-        }
+        get { storedVolume }
+        set { storedVolume = newValue }
     }
 
     private var storedVolume: Double {
@@ -63,19 +56,8 @@ extension Fillup {
     }
 
     var pricePerUnit: Double? {
-        get {
-            guard vehicle?.usesCanonicalMeasurements == true else { return pricePerUnit_ }
-            return MeasurementConverter.pricePerDisplayedUnit(
-                fromPricePerLiter: pricePerUnit_,
-                unit: vehicle?.volumeUnit ?? .liters
-            )
-        }
-        set {
-            let price = newValue ?? 0
-            pricePerUnit_ = vehicle?.usesCanonicalMeasurements == true
-                ? MeasurementConverter.pricePerLiter(from: price, unit: vehicle?.volumeUnit ?? .liters)
-                : price
-        }
+        get { pricePerUnit_ }
+        set { pricePerUnit_ = newValue ?? 0 }
     }
     
     var fillType: FillType {
@@ -120,7 +102,7 @@ extension Fillup {
         }
         
         let previousOdometer = fillups[currentIndex + 1].storedOdometer
-        return displayedDistance(storedOdometer - previousOdometer)
+        return Int(storedOdometer - previousOdometer)
     }
     
     // Finds the nearest previous fill-up that establishes a fuel-economy baseline.
@@ -174,13 +156,11 @@ extension Fillup {
     }
 
     var volumeLiters: Double {
-        guard let vehicle, !vehicle.usesCanonicalMeasurements else { return storedVolume }
-        return MeasurementConverter.liters(from: storedVolume, unit: vehicle.volumeUnit)
+        MeasurementConverter.liters(from: storedVolume, unit: volumeUnit)
     }
 
     var odometerKilometers: Double {
-        guard let vehicle, !vehicle.usesCanonicalMeasurements else { return Double(storedOdometer) }
-        return MeasurementConverter.kilometers(from: Double(storedOdometer), unit: vehicle.distanceUnit)
+        MeasurementConverter.kilometers(from: Double(storedOdometer), unit: distanceUnit)
     }
 
     private var tripDistanceKilometers: Double {
@@ -191,14 +171,6 @@ extension Fillup {
         return odometerKilometers - fillups[currentIndex + 1].odometerKilometers
     }
 
-    private func displayedDistance(_ value: Int64) -> Int {
-        vehicle?.displayedDistance(fromStored: value) ?? Int(value)
-    }
-
-    private func canonicalDistance(_ value: Int) -> Int64 {
-        vehicle?.storedDistance(fromDisplayed: value) ?? Int64(value)
-    }
-    
     // Calculates the total cost of a fill-up
     var totalCost: Double? {
         if let pricePerUnit = pricePerUnit {
@@ -213,10 +185,16 @@ extension Fillup {
     func updateAndSave(draftFillup: DraftFillup) {
         let context = DataController.shared.container.viewContext
         
+        let volumeChanged = draftFillup.volume != volume
+        let costChanged = !draftFillup.costMatches(self)
         self.date = draftFillup.date
         self.odometer = draftFillup.odometer ?? 0
-        self.volume = draftFillup.volume ?? 0
-        self.pricePerUnit = draftFillup.fillupCostPerUnit
+        if volumeChanged {
+            self.volume = draftFillup.volume ?? 0
+        }
+        if volumeChanged || costChanged {
+            self.pricePerUnit = draftFillup.fillupCostPerUnit
+        }
         self.fillType = draftFillup.fillType
         self.note = draftFillup.note
         self.photos = NSSet(array: draftFillup.photos)

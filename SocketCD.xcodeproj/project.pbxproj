@@ -24,12 +24,6 @@
 		9E235B922DFB58CA008F7327 /* CameraViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E235B912DFB58CA008F7327 /* CameraViewModel.swift */; };
 		9E30BD13306EACCA00B8A3A3 /* CardSymbolView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E30BD12306EACCA00B8A3A3 /* CardSymbolView.swift */; };
 		9E30BD1530700B5400B8A3A3 /* HistoryListComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E30BD1430700B5400B8A3A3 /* HistoryListComponents.swift */; };
-		9E30BD1B307802CB00B8A3A3 /* WelcomeStep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E30BD1A307802CB00B8A3A3 /* WelcomeStep.swift */; };
-		9E30BD1D30780BC400B8A3A3 /* VehicleStep1.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E30BD1C30780BC400B8A3A3 /* VehicleStep1.swift */; };
-		9E30BD1F30780F8C00B8A3A3 /* VehicleStep2.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E30BD1E30780F8C00B8A3A3 /* VehicleStep2.swift */; };
-		9E30BD21307811C600B8A3A3 /* UnitSelectionStep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E30BD20307811C600B8A3A3 /* UnitSelectionStep.swift */; };
-		9E30BD2330791DF800B8A3A3 /* NotificationsStep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E30BD2230791DF800B8A3A3 /* NotificationsStep.swift */; };
-		9E30BD2530794C0E00B8A3A3 /* OnboardingContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E30BD2430794C0E00B8A3A3 /* OnboardingContainer.swift */; };
 		9E325174307E85B000F43F37 /* FillupHistoryRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E325173307E85B000F43F37 /* FillupHistoryRow.swift */; };
 		9E325176307E85F500F43F37 /* TrendArrowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E325175307E85F500F43F37 /* TrendArrowView.swift */; };
 		9E325178307E867100F43F37 /* ServiceIndicatorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E325177307E867100F43F37 /* ServiceIndicatorView.swift */; };
@@ -179,12 +173,6 @@
 		9E2F33372E4A42DA00EAB7B9 /* SocketDataModel_V2.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = SocketDataModel_V2.xcdatamodel; sourceTree = "<group>"; };
 		9E30BD12306EACCA00B8A3A3 /* CardSymbolView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardSymbolView.swift; sourceTree = "<group>"; };
 		9E30BD1430700B5400B8A3A3 /* HistoryListComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryListComponents.swift; sourceTree = "<group>"; };
-		9E30BD1A307802CB00B8A3A3 /* WelcomeStep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeStep.swift; sourceTree = "<group>"; };
-		9E30BD1C30780BC400B8A3A3 /* VehicleStep1.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VehicleStep1.swift; sourceTree = "<group>"; };
-		9E30BD1E30780F8C00B8A3A3 /* VehicleStep2.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VehicleStep2.swift; sourceTree = "<group>"; };
-		9E30BD20307811C600B8A3A3 /* UnitSelectionStep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnitSelectionStep.swift; sourceTree = "<group>"; };
-		9E30BD2230791DF800B8A3A3 /* NotificationsStep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationsStep.swift; sourceTree = "<group>"; };
-		9E30BD2430794C0E00B8A3A3 /* OnboardingContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingContainer.swift; sourceTree = "<group>"; };
 		9E325173307E85B000F43F37 /* FillupHistoryRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FillupHistoryRow.swift; sourceTree = "<group>"; };
 		9E325175307E85F500F43F37 /* TrendArrowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrendArrowView.swift; sourceTree = "<group>"; };
 		9E325177307E867100F43F37 /* ServiceIndicatorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceIndicatorView.swift; sourceTree = "<group>"; };
@@ -231,7 +219,7 @@
 		9E9240BD30AE015800E19ED8 /* DashboardHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardHeader.swift; sourceTree = "<group>"; };
 		9E9240C330BDE4C000E19ED8 /* ICloudSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICloudSettingsView.swift; sourceTree = "<group>"; };
 		9E9240C530BF103E00E19ED8 /* PersistentHistoryObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistentHistoryObserver.swift; sourceTree = "<group>"; };
-		9E9240C730BF10F300E19ED8 /* PersistentHistoryObserverTests.swift */ = {isa = PBXFileReference; path = PersistentHistoryObserverTests.swift; sourceTree = "<group>"; };
+		9E9240C730BF10F300E19ED8 /* PersistentHistoryObserverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistentHistoryObserverTests.swift; sourceTree = "<group>"; };
 		9E96EC452ECB985100667A47 /* OnboardingTips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingTips.swift; sourceTree = "<group>"; };
 		9E97B2742BD2C694002B1E9F /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		9E9C05AB2E26984B00E9C0E2 /* CenteredLabelStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CenteredLabelStyle.swift; sourceTree = "<group>"; };
@@ -627,12 +615,6 @@
 			isa = PBXGroup;
 			children = (
 				9EEAC4C52BA253950053C65E /* WelcomeView.swift */,
-				9E30BD2430794C0E00B8A3A3 /* OnboardingContainer.swift */,
-				9E30BD1A307802CB00B8A3A3 /* WelcomeStep.swift */,
-				9E30BD1C30780BC400B8A3A3 /* VehicleStep1.swift */,
-				9E30BD1E30780F8C00B8A3A3 /* VehicleStep2.swift */,
-				9E30BD20307811C600B8A3A3 /* UnitSelectionStep.swift */,
-				9E30BD2230791DF800B8A3A3 /* NotificationsStep.swift */,
 				9E0B19B62EAA87C500E7A820 /* WhatsNewView.swift */,
 				9E00C4C52EBE9B8600B3E88F /* TermsOfUseView.swift */,
 				9E0B19B42EAA7FF800E7A820 /* InformationItemView.swift */,
@@ -862,8 +844,6 @@
 				9EEAC51E2BA4A2280053C65E /* MaintenanceListView.swift in Sources */,
 				9EEAC4BE2BA1F1E60053C65E /* NotificationSettingsView.swift in Sources */,
 				9E96EC462ECB985100667A47 /* OnboardingTips.swift in Sources */,
-				9E30BD1D30780BC400B8A3A3 /* VehicleStep1.swift in Sources */,
-				9E30BD1F30780F8C00B8A3A3 /* VehicleStep2.swift in Sources */,
 				9E9240C430BDE4C000E19ED8 /* ICloudSettingsView.swift in Sources */,
 				9EDCA2442ED0E19D005B1C5A /* PopoverContent.swift in Sources */,
 				9EEAC4D72BA332E50053C65E /* VehicleListView.swift in Sources */,
@@ -893,7 +873,6 @@
 				9EE1DAD42E2EC52400798D29 /* FoundationExtensions.swift in Sources */,
 				9EEAC4EC2BA3749E0053C65E /* FormPhotosView.swift in Sources */,
 				9E1AD9062E8DAE5600E60184 /* FillupsCard.swift in Sources */,
-				9E30BD21307811C600B8A3A3 /* UnitSelectionStep.swift in Sources */,
 				9E7EF3FD2EC38E6000E1E5D1 /* NotificationObserver.swift in Sources */,
 				9EEAC5262BA4C5060053C65E /* AddEditServiceView.swift in Sources */,
 				9EE97E81305446EE00F2AA5F /* CustomInfoListView.swift in Sources */,
@@ -918,7 +897,6 @@
 				9EEAC4F52BA37A270053C65E /* RepairsListView.swift in Sources */,
 				9EC4F0B2309A33CB00BF1A21 /* AutoSelectAllModifier.swift in Sources */,
 				9E65B2C92E85799600897E5D /* AdaptiveLabelStyle.swift in Sources */,
-				9E30BD2330791DF800B8A3A3 /* NotificationsStep.swift in Sources */,
 				9EEAC4B92BA1F1180053C65E /* ImageDetailView.swift in Sources */,
 				9EEAC4FD2BA380BA0053C65E /* AddEditRepairView.swift in Sources */,
 				9EBB223C306AD37600A37D48 /* OdometerWarningAlertModifier.swift in Sources */,
@@ -932,7 +910,6 @@
 				9E1528852EB917DB005170AB /* FormHeaderView.swift in Sources */,
 				9E620C092BC08194005E16DD /* AddEditVehicleImageView.swift in Sources */,
 				9EEAC4EE2BA374D70053C65E /* CustomInfoDetailView.swift in Sources */,
-				9E30BD2530794C0E00B8A3A3 /* OnboardingContainer.swift in Sources */,
 				9EEAC49A2BA1ED8C0053C65E /* AppearanceController.swift in Sources */,
 				9E0D18F330A3781E002157E1 /* KeyboardToolbar.swift in Sources */,
 				9EE704F3308279FE00EFF266 /* MaintenanceNotificationLedger.swift in Sources */,
@@ -971,7 +948,6 @@
 				9EEAC4E62BA364AA0053C65E /* CustomInfo+helper.swift in Sources */,
 				9EE97E853054617400F2AA5F /* DashboardCard.swift in Sources */,
 				9EEAC5192BA48D720053C65E /* AddEditFillupView.swift in Sources */,
-				9E30BD1B307802CB00B8A3A3 /* WelcomeStep.swift in Sources */,
 				9E6A53462BADD68A00F75D49 /* AppInfo.swift in Sources */,
 				9E187C0F2E9D37CE00FBDAC9 /* CloudKitSyncMonitor.swift in Sources */,
 				9EC4F0B6309BD6E100BF1A21 /* CSVExportOptionsView.swift in Sources */,

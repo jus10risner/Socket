@@ -11,6 +11,7 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject var settings: AppSettingsStore
+    @Environment(\.managedObjectContext) private var managedObjectContext
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     
     @FetchRequest(sortDescriptors: [NSSortDescriptor(keyPath: \Vehicle.displayOrder, ascending: true)]) var vehicles: FetchedResults<Vehicle>
@@ -20,6 +21,10 @@ struct ContentView: View {
     @State private var selectedVehicle: Vehicle?
     @State private var columnVisibility: NavigationSplitViewVisibility = .doubleColumn
     @State private var isAgeRangeCheckReady = false
+    @State private var showingLegacyFuelSetup = false
+    @State private var offeredLegacyFuelSetup = false
+    @State private var showingRestoredUnitsSetup = false
+    @State private var isAssigningLegacyUnits = false
     
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
@@ -53,8 +58,36 @@ struct ContentView: View {
                 selectedVehicle = vehicles.first
             }
         }
+        .onChange(of: vehicles.count, initial: true) {
+            offerLegacyFuelSetupIfNeeded()
+        }
+        .task {
+            for await _ in NotificationCenter.default.notifications(
+                named: .NSManagedObjectContextObjectsDidChange,
+                object: managedObjectContext
+            ) {
+                offerLegacyFuelSetupIfNeeded()
+            }
+        }
+        .task {
+            for await _ in NotificationCenter.default.notifications(
+                named: .NSManagedObjectContextDidSave,
+                object: managedObjectContext
+            ) {
+                offerLegacyFuelSetupIfNeeded()
+            }
+        }
+        .onChange(of: isAgeRangeCheckReady) {
+            offerLegacyFuelSetupIfNeeded()
+        }
         .onChange(of: selectedVehicle) { _ , value in
             lastSelectedVehicleID = value?.id?.uuidString ?? ""
+        }
+        .sheet(isPresented: $showingLegacyFuelSetup, onDismiss: offerLegacyFuelSetupIfNeeded) {
+            LegacyVehicleUnitsView(vehicles: Array(vehicles), isUKConfirmation: true)
+        }
+        .sheet(isPresented: $showingRestoredUnitsSetup, onDismiss: offerLegacyFuelSetupIfNeeded) {
+            LegacyVehicleUnitsView(vehicles: Array(vehicles), isUKConfirmation: false)
         }
         .sheet(item: $onboardingSheet, onDismiss: onboardingDidDismiss) { sheet in
             switch sheet {
@@ -116,6 +149,36 @@ struct ContentView: View {
 
     private func onboardingDidDismiss() {
         isAgeRangeCheckReady = true
+        offerLegacyFuelSetupIfNeeded()
+    }
+
+    private func offerLegacyFuelSetupIfNeeded() {
+        guard isAgeRangeCheckReady, onboardingSheet == nil, !showingLegacyFuelSetup,
+              !showingRestoredUnitsSetup, !isAssigningLegacyUnits else { return }
+        let legacyVehicles = vehicles.filter {
+            $0.distanceUnit_ == nil || $0.volumeUnit_ == nil || $0.fuelEconomyUnit_ == nil
+        }
+        guard !legacyVehicles.isEmpty else { return }
+
+        if let units = LegacyVehicleUnits.load() {
+            // Do not save or roll back unrelated changes in the view context.
+            guard !managedObjectContext.hasChanges else { return }
+            isAssigningLegacyUnits = true
+            do {
+                try assignLegacyUnits(units, to: legacyVehicles, in: managedObjectContext)
+            } catch {
+                print("⚠️ Failed to assign existing vehicle units: \(error.localizedDescription)")
+            }
+            isAssigningLegacyUnits = false
+        } else if !offeredLegacyFuelSetup {
+            if UserDefaults.standard.bool(forKey: "legacyUnitsNeedUKConfirmation") {
+                guard legacyVehicles.contains(where: { !$0.sortedFillupsArray.isEmpty }) else { return }
+                showingLegacyFuelSetup = true
+            } else {
+                showingRestoredUnitsSetup = true
+            }
+            offeredLegacyFuelSetup = true
+        }
     }
     
     // Splits the app version number into an array of Int (used in checkForOnboardingViewsToShow)
@@ -239,6 +302,107 @@ private struct AgeRangeComplianceModifier: ViewModifier {
 #endif
                 }
             }
+    }
+}
+
+// Only unit attributes change here; the measurements retain their original values.
+func assignLegacyUnits(_ units: LegacyVehicleUnits, to vehicles: [Vehicle], in context: NSManagedObjectContext) throws {
+    guard !context.hasChanges else { throw LegacyUnitsSaveError.pendingChanges }
+    for vehicle in vehicles {
+        if vehicle.distanceUnit_ == nil { vehicle.distanceUnit = units.distance }
+        if vehicle.volumeUnit_ == nil { vehicle.volumeUnit = units.volume }
+        if vehicle.fuelEconomyUnit_ == nil { vehicle.fuelEconomyUnit = units.economy }
+    }
+    do {
+        if context.hasChanges { try context.save() }
+    } catch {
+        context.rollback()
+        throw error
+    }
+}
+
+private enum LegacyUnitsSaveError: Error {
+    case pendingChanges
+}
+
+private struct LegacyVehicleUnitsView: View {
+    let vehicles: [Vehicle]
+    let isUKConfirmation: Bool
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.managedObjectContext) private var context
+    @State private var distance: DistanceUnits
+    @State private var volume: VolumeUnits
+    @State private var economy: FuelEconomyUnits
+    @State private var showingSaveError = false
+
+    init(vehicles: [Vehicle], isUKConfirmation: Bool) {
+        self.vehicles = vehicles
+        self.isUKConfirmation = isUKConfirmation
+        let settings = AppSettingsStore.shared
+        _distance = State(initialValue: settings.distanceUnit)
+        _volume = State(initialValue: isUKConfirmation ? .imperialGallons : settings.volumeUnit)
+        _economy = State(initialValue: isUKConfirmation ? .mpgImperial : settings.fuelEconomyUnit)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    if !isUKConfirmation {
+                        Picker("Distance", selection: $distance) {
+                            ForEach(DistanceUnits.allCases, id: \.self) { unit in
+                                Text(unit.rawValue.capitalized).tag(unit)
+                            }
+                        }
+                    }
+                    Picker(isUKConfirmation ? "Existing Fuel Entries" : "Fuel Volume", selection: $volume) {
+                        ForEach(VolumeUnits.allCases, id: \.self) { unit in
+                            Text(unit.settingsName).tag(unit)
+                        }
+                    }
+                    Picker("Fuel Economy", selection: $economy) {
+                        ForEach(FuelEconomyUnits.allCases, id: \.self) { unit in
+                            Text(unit.settingsName).tag(unit)
+                        }
+                    }
+                } header: {
+                    Text(isUKConfirmation ? "How did you enter fuel in your existing fill-ups?" : "Which units did you use for your existing records?")
+                } footer: {
+                    Text("Socket now lets you choose units for each vehicle. Your existing numbers won't be changed.")
+                }
+            }
+            .navigationTitle("Units for Your Vehicles")
+            .navigationBarTitleDisplayMode(.inline)
+            .interactiveDismissDisabled(!isUKConfirmation)
+            .toolbar {
+                if isUKConfirmation {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Not Now") { dismiss() }
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Apply") { save() }
+                }
+            }
+            .alert("Unable to Save Changes", isPresented: $showingSaveError) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text("Your changes were not saved. Please try again.")
+            }
+        }
+    }
+
+    private func save() {
+        let units = LegacyVehicleUnits(distance: distance, volume: volume, economy: economy)
+        do {
+            try assignLegacyUnits(units, to: vehicles, in: context)
+            units.save()
+            UserDefaults.standard.set(false, forKey: "legacyUnitsNeedUKConfirmation")
+            dismiss()
+        } catch {
+            showingSaveError = true
+        }
     }
 }
 

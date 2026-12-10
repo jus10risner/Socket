@@ -16,8 +16,8 @@ extension Vehicle {
     }
     
     var odometer: Int {
-        get { displayedDistance(fromStored: odometer_) }
-        set { odometer_ = storedDistance(fromDisplayed: newValue) }
+        get { Int(odometer_) }
+        set { odometer_ = Int64(newValue) }
     }
 
     var lastOdometerLogAt: Date? {
@@ -28,8 +28,6 @@ extension Vehicle {
     func recordOdometerActivity(at date: Date = .now) {
         lastOdometerLogAt = date
     }
-
-    var usesCanonicalMeasurements: Bool { measurementStorageVersion >= 1 }
 
     var distanceUnit: DistanceUnits {
         get { DistanceUnits(rawValue: distanceUnit_ ?? "") ?? AppSettingsStore.shared.distanceUnit }
@@ -46,37 +44,6 @@ extension Vehicle {
         set { fuelEconomyUnit_ = newValue.rawValue }
     }
 
-    func captureLegacyMeasurementUnitsIfNeeded(
-        distanceUnit: DistanceUnits,
-        volumeUnit: VolumeUnits,
-        fuelEconomyUnit: FuelEconomyUnits
-    ) {
-        guard !usesCanonicalMeasurements else { return }
-        if distanceUnit_ == nil { self.distanceUnit = distanceUnit }
-        if volumeUnit_ == nil { self.volumeUnit = volumeUnit }
-        if fuelEconomyUnit_ == nil { self.fuelEconomyUnit = fuelEconomyUnit }
-    }
-
-    func markMeasurementsAsCanonical() {
-        measurementStorageVersion = 1
-    }
-
-    func displayedDistance(fromStored value: Int64) -> Int {
-        guard usesCanonicalMeasurements else { return Int(value) }
-        return Int(MeasurementConverter.distance(
-            fromKilometers: Double(value),
-            unit: distanceUnit
-        ).rounded())
-    }
-
-    func storedDistance(fromDisplayed value: Int) -> Int64 {
-        guard usesCanonicalMeasurements else { return Int64(value) }
-        return Int64(MeasurementConverter.kilometers(
-            from: Double(value),
-            unit: distanceUnit
-        ).rounded())
-    }
-    
     var colorComponents: [CGFloat]? {
         get {
             (colorComponents_ as? [NSNumber])?.map { CGFloat(truncating: $0) }
@@ -236,26 +203,27 @@ extension Vehicle {
         guard let context = managedObjectContext else { return false }
         let colorComponents = UIColor(draftVehicle.selectedColor).cgColor.components
         let originalDisplayedOdometer = odometer
-        let originalDistanceUnit = distanceUnit
         let expectedUneditedOdometer = Int(MeasurementConverter.distance(
             fromKilometers: MeasurementConverter.kilometers(
                 from: Double(originalDisplayedOdometer),
-                unit: originalDistanceUnit
+                unit: draftVehicle.legacyDistanceUnit
             ),
             unit: draftVehicle.distanceUnit
         ).rounded())
         let odometerWasEdited = draftVehicle.odometer != expectedUneditedOdometer
         
         self.name = draftVehicle.name
-        if !usesCanonicalMeasurements, draftVehicle.shouldMigrateMeasurements {
-            migrateMeasurements(
+        if draftVehicle.shouldMigrateMeasurements {
+            convertMeasurements(
                 from: draftVehicle.legacyDistanceUnit,
-                volumeUnit: draftVehicle.legacyVolumeUnit
+                volumeUnit: draftVehicle.legacyVolumeUnit,
+                to: draftVehicle.distanceUnit,
+                targetVolumeUnit: draftVehicle.volumeUnit
             )
+            distanceUnit = draftVehicle.distanceUnit
+            volumeUnit = draftVehicle.volumeUnit
+            fuelEconomyUnit = draftVehicle.fuelEconomyUnit
         }
-        distanceUnit = draftVehicle.distanceUnit
-        volumeUnit = draftVehicle.volumeUnit
-        fuelEconomyUnit = draftVehicle.fuelEconomyUnit
         if odometerWasEdited, let odometer = draftVehicle.odometer {
             self.odometer = odometer
             recordOdometerActivity()
@@ -273,42 +241,48 @@ extension Vehicle {
         }
     }
 
-    func migrateMeasurements(from distanceUnit: DistanceUnits, volumeUnit: VolumeUnits) {
-        odometer = canonicalDistance(odometer, from: distanceUnit)
-
-        for fillup in fillups as? Set<Fillup> ?? [] {
-            fillup.odometer = canonicalDistance(fillup.odometer, from: distanceUnit)
-            fillup.volume = MeasurementConverter.liters(from: fillup.volume, unit: volumeUnit)
-            fillup.pricePerUnit = MeasurementConverter.pricePerLiter(
-                from: fillup.pricePerUnit ?? 0,
-                unit: volumeUnit
-            )
+    private func convertMeasurements(
+        from sourceDistance: DistanceUnits,
+        volumeUnit sourceVolume: VolumeUnits,
+        to targetDistance: DistanceUnits,
+        targetVolumeUnit targetVolume: VolumeUnits
+    ) {
+        func convertDistance(_ value: Int64) -> Int64 {
+            let kilometers = MeasurementConverter.kilometers(from: Double(value), unit: sourceDistance)
+            return Int64(MeasurementConverter.distance(fromKilometers: kilometers, unit: targetDistance).rounded())
         }
 
-        for repair in repairs as? Set<Repair> ?? [] {
-            repair.odometer = canonicalDistance(repair.odometer, from: distanceUnit)
-        }
-
-        var migratedLogs = Set<NSManagedObjectID>()
-        for service in services as? Set<Service> ?? [] {
-            service.distanceInterval = canonicalDistance(service.distanceInterval, from: distanceUnit)
-            if let scheduledOdometer = service.lastScheduledNotificationOdometer {
-                service.lastScheduledNotificationOdometer = canonicalDistance(scheduledOdometer, from: distanceUnit)
+        if sourceDistance != targetDistance {
+            odometer_ = convertDistance(odometer_)
+            for fillup in fillups as? Set<Fillup> ?? [] {
+                fillup.odometer_ = convertDistance(fillup.odometer_)
             }
-
-            for record in service.serviceRecords as? Set<ServiceRecord> ?? [] {
-                record.odometer = canonicalDistance(record.odometer, from: distanceUnit)
-                if let log = record.serviceLog, migratedLogs.insert(log.objectID).inserted {
-                    log.odometer = canonicalDistance(log.odometer, from: distanceUnit)
+            for repair in repairs as? Set<Repair> ?? [] {
+                repair.odometer_ = convertDistance(repair.odometer_)
+            }
+            var convertedLogs = Set<NSManagedObjectID>()
+            for service in services as? Set<Service> ?? [] {
+                service.distanceInterval_ = convertDistance(service.distanceInterval_)
+                if service.lastScheduledNotificationOdometer_ != 0 {
+                    service.lastScheduledNotificationOdometer_ = convertDistance(service.lastScheduledNotificationOdometer_)
+                }
+                for record in service.serviceRecords as? Set<ServiceRecord> ?? [] {
+                    record.odometer_ = convertDistance(record.odometer_)
+                    if let log = record.serviceLog, convertedLogs.insert(log.objectID).inserted {
+                        log.odometer_ = convertDistance(log.odometer_)
+                    }
                 }
             }
         }
 
-        markMeasurementsAsCanonical()
-    }
-
-    private func canonicalDistance(_ value: Int, from unit: DistanceUnits) -> Int {
-        Int(MeasurementConverter.kilometers(from: Double(value), unit: unit).rounded())
+        if sourceVolume != targetVolume {
+            for fillup in fillups as? Set<Fillup> ?? [] {
+                let liters = MeasurementConverter.liters(from: fillup.volume_, unit: sourceVolume)
+                fillup.volume_ = MeasurementConverter.volume(fromLiters: liters, unit: targetVolume)
+                let pricePerLiter = MeasurementConverter.pricePerLiter(from: fillup.pricePerUnit_, unit: sourceVolume)
+                fillup.pricePerUnit_ = MeasurementConverter.pricePerDisplayedUnit(fromPricePerLiter: pricePerLiter, unit: targetVolume)
+            }
+        }
     }
     
     func addNewService(draftService: DraftService, initialRecord draftServiceLog: DraftServiceLog?, isBaseLine: Bool) {

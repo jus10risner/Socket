@@ -20,13 +20,16 @@ class DraftVehicle: ObservableObject {
     @Published var legacyDistanceUnit: DistanceUnits
     @Published var legacyVolumeUnit: VolumeUnits
 
-    let usesCanonicalMeasurements: Bool
+    let needsLegacyUnitConfirmation: Bool
+    private let isExistingVehicle: Bool
 
     private let originalDistanceUnit: DistanceUnits
     private let originalVolumeUnit: VolumeUnits
     private let originalFuelEconomyUnit: FuelEconomyUnits
     private let originalLegacyDistanceUnit: DistanceUnits
     private let originalLegacyVolumeUnit: VolumeUnits
+    private let originalOdometer: Int?
+    private var expectedUneditedOdometer: Int?
     
     // Initializes with an optional Vehicle, for use in add/edit context
     init(vehicle: Vehicle? = nil) {
@@ -36,6 +39,8 @@ class DraftVehicle: ObservableObject {
             id = vehicle.id
             name = vehicle.name
             odometer = vehicle.odometer
+            originalOdometer = vehicle.odometer
+            expectedUneditedOdometer = vehicle.odometer
             selectedColor = vehicle.backgroundColor
             photo = vehicle.photo
             distanceUnit = vehicle.distanceUnit
@@ -43,19 +48,23 @@ class DraftVehicle: ObservableObject {
             fuelEconomyUnit = vehicle.fuelEconomyUnit
             legacyDistanceUnit = vehicle.distanceUnit
             legacyVolumeUnit = vehicle.volumeUnit
-            usesCanonicalMeasurements = vehicle.usesCanonicalMeasurements
+            needsLegacyUnitConfirmation = vehicle.distanceUnit_ == nil || vehicle.volumeUnit_ == nil
+            isExistingVehicle = true
             originalDistanceUnit = vehicle.distanceUnit
             originalVolumeUnit = vehicle.volumeUnit
             originalFuelEconomyUnit = vehicle.fuelEconomyUnit
             originalLegacyDistanceUnit = vehicle.distanceUnit
             originalLegacyVolumeUnit = vehicle.volumeUnit
         } else {
+            originalOdometer = nil
+            expectedUneditedOdometer = nil
             distanceUnit = settings.distanceUnit
             volumeUnit = settings.volumeUnit
             fuelEconomyUnit = settings.fuelEconomyUnit
             legacyDistanceUnit = settings.distanceUnit
             legacyVolumeUnit = settings.volumeUnit
-            usesCanonicalMeasurements = true
+            needsLegacyUnitConfirmation = false
+            isExistingVehicle = false
             originalDistanceUnit = settings.distanceUnit
             originalVolumeUnit = settings.volumeUnit
             originalFuelEconomyUnit = settings.fuelEconomyUnit
@@ -65,7 +74,7 @@ class DraftVehicle: ObservableObject {
     }
 
     var shouldMigrateMeasurements: Bool {
-        !usesCanonicalMeasurements && (
+        isExistingVehicle && (
             distanceUnit != originalDistanceUnit ||
             volumeUnit != originalVolumeUnit ||
             fuelEconomyUnit != originalFuelEconomyUnit ||
@@ -74,15 +83,34 @@ class DraftVehicle: ObservableObject {
         )
     }
 
+    private func convertedOriginalOdometer(source: DistanceUnits, target: DistanceUnits) -> Int? {
+        guard let originalOdometer else { return nil }
+        let kilometers = MeasurementConverter.kilometers(from: Double(originalOdometer), unit: source)
+        return Int(MeasurementConverter.distance(fromKilometers: kilometers, unit: target).rounded())
+    }
+
     func setDistanceUnit(_ newValue: DistanceUnits) {
-        if let odometer, newValue != distanceUnit {
+        guard newValue != distanceUnit else { return }
+        if odometer == expectedUneditedOdometer, originalOdometer != nil {
+            odometer = convertedOriginalOdometer(source: legacyDistanceUnit, target: newValue)
+        } else if let odometer {
             let kilometers = MeasurementConverter.kilometers(from: Double(odometer), unit: distanceUnit)
             self.odometer = Int(MeasurementConverter.distance(
                 fromKilometers: kilometers,
                 unit: newValue
             ).rounded())
         }
+        expectedUneditedOdometer = convertedOriginalOdometer(source: legacyDistanceUnit, target: newValue)
         distanceUnit = newValue
+    }
+
+    func setLegacyDistanceUnit(_ newValue: DistanceUnits) {
+        let wasUnedited = odometer == expectedUneditedOdometer
+        legacyDistanceUnit = newValue
+        expectedUneditedOdometer = convertedOriginalOdometer(source: newValue, target: distanceUnit)
+        if wasUnedited {
+            odometer = expectedUneditedOdometer
+        }
     }
     
     // Determines whether the required information is present

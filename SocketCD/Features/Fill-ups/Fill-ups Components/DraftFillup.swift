@@ -48,6 +48,15 @@ class DraftFillup: ObservableObject {
         odometer.hasValue && volume.hasValue
     }
     
+    func costMatches(_ fillup: Fillup) -> Bool {
+        switch settings.fillupCostType {
+        case .perUnit:
+            return cost == (fillup.pricePerUnit ?? 0)
+        case .total:
+            return cost == (fillup.totalCost ?? 0)
+        }
+    }
+
     // Returns either the cost per volume unit, or the total cost of the fill-up, based on the user's selection in Settings
     var fillupCostPerUnit: Double {
         guard let volume = self.volume else { return 0 }

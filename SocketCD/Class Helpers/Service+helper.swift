@@ -16,8 +16,8 @@ extension Service {
     }
     
     var distanceInterval: Int {
-        get { displayedDistance(distanceInterval_) }
-        set { distanceInterval_ = canonicalDistance(newValue) }
+        get { Int(distanceInterval_) }
+        set { distanceInterval_ = Int64(newValue) }
     }
 
     var timeInterval: Int {
@@ -57,18 +57,10 @@ extension Service {
     }
     
     var lastScheduledNotificationOdometer: Int? {
-        get { lastScheduledNotificationOdometer_ == 0 ? nil : displayedDistance(lastScheduledNotificationOdometer_) }
-        set { lastScheduledNotificationOdometer_ = newValue.map(canonicalDistance) ?? 0 }
+        get { lastScheduledNotificationOdometer_ == 0 ? nil : Int(lastScheduledNotificationOdometer_) }
+        set { lastScheduledNotificationOdometer_ = newValue.map { Int64($0) } ?? 0 }
     }
 
-    private func displayedDistance(_ value: Int64) -> Int {
-        vehicle?.displayedDistance(fromStored: value) ?? Int(value)
-    }
-
-    private func canonicalDistance(_ value: Int) -> Int64 {
-        vehicle?.storedDistance(fromDisplayed: value) ?? Int64(value)
-    }
-    
     var sortedServiceRecordsArray: [ServiceRecord] {
         let set = serviceRecords as? Set<ServiceRecord> ?? []
         

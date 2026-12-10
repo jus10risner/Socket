@@ -24,8 +24,8 @@ extension Repair {
     }
 
     var odometer: Int {
-        get { vehicle?.displayedDistance(fromStored: odometer_) ?? Int(odometer_) }
-        set { odometer_ = vehicle?.storedDistance(fromDisplayed: newValue) ?? Int64(newValue) }
+        get { Int(odometer_) }
+        set { odometer_ = Int64(newValue) }
     }
 
     var cost: Double? {

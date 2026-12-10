@@ -7,6 +7,25 @@
 
 import SwiftUI
 
+struct LegacyVehicleUnits {
+    let distance: DistanceUnits
+    let volume: VolumeUnits
+    let economy: FuelEconomyUnits
+
+    static func load(from defaults: UserDefaults = .standard) -> LegacyVehicleUnits? {
+        guard let distance = defaults.string(forKey: "legacyVehicleDistance").flatMap(DistanceUnits.init(rawValue:)),
+              let volume = defaults.string(forKey: "legacyVehicleVolume").flatMap(VolumeUnits.init(rawValue:)),
+              let economy = defaults.string(forKey: "legacyVehicleEconomy").flatMap(FuelEconomyUnits.init(rawValue:)) else { return nil }
+        return LegacyVehicleUnits(distance: distance, volume: volume, economy: economy)
+    }
+
+    func save(to defaults: UserDefaults = .standard) {
+        defaults.set(distance.rawValue, forKey: "legacyVehicleDistance")
+        defaults.set(volume.rawValue, forKey: "legacyVehicleVolume")
+        defaults.set(economy.rawValue, forKey: "legacyVehicleEconomy")
+    }
+}
+
 class AppSettingsStore: ObservableObject {
     
     static let shared = AppSettingsStore()
@@ -65,7 +84,31 @@ class AppSettingsStore: ObservableObject {
             || defaults.object(forKey: "fuelEconomyUnit") != nil
             || defaults.object(forKey: "volumeUnit") != nil
 
-        if !hasExistingUnitPreferences {
+        let hasExistingInstallation = defaults.string(forKey: "savedAppVersion")?.isEmpty == false
+            || (defaults.object(forKey: "welcomeViewPresented") != nil
+                && !defaults.bool(forKey: "welcomeViewPresented"))
+
+        // Record this before new-install regional defaults are written. A missing
+        // preference on an older installation means the old app's default.
+        if defaults.object(forKey: "legacyUnitsSetupInitialized") == nil {
+            if hasExistingInstallation {
+                let oldDistance = distanceUnit
+                let oldEconomy = fuelEconomyUnit
+                let oldVolume: VolumeUnits = switch oldEconomy {
+                case .mpg, .kmGal: .usGallons
+                case .mpgImperial: .imperialGallons
+                case .kmL, .L100km: .liters
+                }
+                let needsUKConfirmation = Locale.current.region?.identifier == "GB" && oldEconomy == .mpg
+                if !needsUKConfirmation {
+                    LegacyVehicleUnits(distance: oldDistance, volume: oldVolume, economy: oldEconomy).save()
+                }
+                defaults.set(needsUKConfirmation, forKey: "legacyUnitsNeedUKConfirmation")
+            }
+            defaults.set(true, forKey: "legacyUnitsSetupInitialized")
+        }
+
+        if !hasExistingUnitPreferences && !hasExistingInstallation {
             applyRegionalUnitDefaults()
         } else if defaults.object(forKey: "volumeUnit") == nil {
             switch fuelEconomyUnit {
