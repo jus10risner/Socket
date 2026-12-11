@@ -40,6 +40,7 @@ private struct KeyboardToolbarModifier: ViewModifier {
             content
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     toolbar
+                        .padding(.top)
                         .opacity(isFocused ? 1 : 0)
                         .offset(y: isFocused ? 0 : 100)
                         .frame(height: isFocused ? nil : 0, alignment: .top)
