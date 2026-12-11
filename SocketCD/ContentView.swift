@@ -396,6 +396,7 @@ private struct LegacyVehicleUnitsView: View {
                     BottomButton("Confirm") {
                         save()
                     }
+                    .tint(.prominentButtonTint)
                 }
             }
             .alert("Unable to Save Changes", isPresented: $showingSaveError) {
