@@ -73,14 +73,6 @@ struct VehicleColorPicker: View {
                         .frame(width: CustomColorWell.nativeSize.width, height: CustomColorWell.nativeSize.height)
                         .scaleEffect(32 / CustomColorWell.nativeSize.width)
                         .frame(width: 44, height: 44)
-                        .overlay {
-                            if isColorSelected && selectedPreset == nil {
-                                Circle()
-                                    .strokeBorder(.secondary, lineWidth: 2)
-                                    .frame(width: 44, height: 44)
-                                    .allowsHitTesting(false)
-                            }
-                        }
                         .accessibilityAddTraits(isColorSelected && selectedPreset == nil ? .isSelected : [])
                     }
                 }
@@ -103,8 +95,8 @@ struct VehicleColorPicker: View {
             }
             .overlay {
                 Circle()
-                    .strokeBorder(.secondary, lineWidth: isSelected ? 2 : 0)
-                    .frame(width: 44, height: 44)
+                    .strokeBorder(.white, lineWidth: isSelected ? 2.5 : 0)
+                    .frame(width: 25, height: 25)
             }
             .accessibilityHidden(true)
     }
