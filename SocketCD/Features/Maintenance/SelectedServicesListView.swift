@@ -21,7 +21,7 @@ struct SelectedServicesListView: View {
                         LabeledContent(service.name) {
                             if let id = service.id, draftServiceLog.selectedServiceIDs.contains(id) {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(Color.white, AppSection.maintenance.color)
+                                    .foregroundStyle(AppSection.maintenance.color)
                             } else {
                                 Image(systemName: "circle")
                                     .foregroundStyle(Color.secondary)
