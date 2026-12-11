@@ -66,14 +66,7 @@ struct VehicleListView: View {
             }
         }
     }
-    
-    // MARK: - Methods
-    
-    
-//    var iCloudContainerAvailable: Bool {
-//        FileManager.default.ubiquityIdentityToken != nil
-//    }
-    
+
     // Persists the order of vehicles, after moving
     func move(from source: IndexSet, to destination: Int) {
         // Make an array of vehicles from fetched results

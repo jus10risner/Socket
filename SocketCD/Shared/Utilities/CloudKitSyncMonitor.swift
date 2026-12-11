@@ -4,22 +4,28 @@ import CloudKit
 
 @MainActor
 final class CloudKitSyncMonitor: ObservableObject {
-    static let shared = CloudKitSyncMonitor(container: DataController.shared.container)
+    static let shared = CloudKitSyncMonitor(
+        container: DataController.shared.container,
+        storeLoadStartedAt: DataController.shared.storeLoadStartedAt
+    )
 
     @Published private(set) var isSyncing = false
+    @Published private(set) var isCheckingForVehicles = false
     @Published private(set) var accountStatus: CKAccountStatus?
     @Published private(set) var lastImport: Date?
     @Published private(set) var lastExport: Date?
     @Published private(set) var hasRecentError = false
 
     private let container: NSPersistentCloudKitContainer
-    private var activeEvents: Set<UUID> = []
+    private let storeLoadStartedAt: Date
+    private var activeEvents: [UUID: NSPersistentCloudKitContainer.EventType] = [:]
     private var completedEvents: [NSPersistentCloudKitContainer.EventType: (date: Date, succeeded: Bool)] = [:]
     private var observationTask: Task<Void, Never>?
     private var accountObservationTask: Task<Void, Never>?
 
-    init(container: NSPersistentCloudKitContainer) {
+    init(container: NSPersistentCloudKitContainer, storeLoadStartedAt: Date) {
         self.container = container
+        self.storeLoadStartedAt = storeLoadStartedAt
         observationTask = Task { [weak self, container] in
             for await notification in NotificationCenter.default.notifications(
                 named: NSPersistentCloudKitContainer.eventChangedNotification,
@@ -58,7 +64,8 @@ final class CloudKitSyncMonitor: ObservableObject {
         do {
             let result = try container.viewContext.execute(request) as? NSPersistentCloudKitContainerEventResult
             let events = result?.result as? [NSPersistentCloudKitContainer.Event] ?? []
-            for event in events where event.endDate != nil {
+            // Recover events that began before observation, skipping unfinished events from earlier launches.
+            for event in events where event.endDate != nil || event.startDate >= storeLoadStartedAt {
                 receive(event)
             }
         } catch {
@@ -67,14 +74,19 @@ final class CloudKitSyncMonitor: ObservableObject {
     }
 
     private func receive(_ event: NSPersistentCloudKitContainer.Event) {
-        guard let endDate = event.endDate else {
-            activeEvents.insert(event.identifier)
-            isSyncing = !activeEvents.isEmpty
-            return
+        if event.endDate == nil {
+            activeEvents[event.identifier] = event.type
+        } else {
+            activeEvents.removeValue(forKey: event.identifier)
         }
 
-        activeEvents.remove(event.identifier)
-        isSyncing = !activeEvents.isEmpty
+        let syncing = !activeEvents.isEmpty
+        if isSyncing != syncing { isSyncing = syncing }
+
+        let checkingForVehicles = activeEvents.values.contains(.setup) || activeEvents.values.contains(.import)
+        if isCheckingForVehicles != checkingForVehicles { isCheckingForVehicles = checkingForVehicles }
+
+        guard let endDate = event.endDate else { return }
 
         if completedEvents[event.type].map({ endDate > $0.date }) ?? true {
             completedEvents[event.type] = (endDate, event.succeeded)

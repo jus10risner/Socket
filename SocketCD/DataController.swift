@@ -17,6 +17,7 @@ final class DataController: ObservableObject {
     @Published var persistentStoreError: Error?
 
     // MARK: - Persistent container
+    let storeLoadStartedAt = Date()
     let container: NSPersistentCloudKitContainer
     private var categoryMaintenanceContext: NSManagedObjectContext?
     private var categoryChangeObserver: NSObjectProtocol?
