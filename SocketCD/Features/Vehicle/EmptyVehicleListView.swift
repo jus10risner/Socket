@@ -30,17 +30,11 @@ struct EmptyVehicleListView: View {
                     Text("Add a Vehicle")
                 } icon: {
                     Image(systemName: "car.fill")
-                        .foregroundStyle(Color(.socketPurple))
+                        .foregroundStyle(.accent)
+                        .imageScale(.large)
                 }
             } description: {
-                VStack(spacing: 8) {
-                    Text("Tap the plus button to get started.")
-
-                    if monitor.accountStatus == .noAccount {
-                        Text("Already have vehicles in iCloud? Sign in to your Apple Account in Settings to sync them here.")
-                            .font(.footnote)
-                    }
-                }
+                Text("Tap the plus button to get started.")
             }
         }
     }
