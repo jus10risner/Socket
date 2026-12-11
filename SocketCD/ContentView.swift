@@ -331,10 +331,12 @@ private struct LegacyVehicleUnitsView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.managedObjectContext) private var context
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var distance: DistanceUnits
     @State private var volume: VolumeUnits
     @State private var economy: FuelEconomyUnits
     @State private var showingSaveError = false
+    @State private var hasBottomSafeArea = true
 
     init(vehicles: [Vehicle], isUKConfirmation: Bool) {
         self.vehicles = vehicles
@@ -348,6 +350,20 @@ private struct LegacyVehicleUnitsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                ContentUnavailableView {
+                    Label {
+                        Text("Check Your Units")
+                    } icon: {
+                        Image(systemName: "ruler")
+                            .foregroundStyle(.accent)
+                    }
+                } description: {
+                    Text("Confirm the units you used when saving your existing records so your calculations stay accurate.")
+                }
+                .padding(.top, 40)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+                
                 Section {
                     if !isUKConfirmation {
                         Picker("Distance", selection: $distance) {
@@ -356,33 +372,30 @@ private struct LegacyVehicleUnitsView: View {
                             }
                         }
                     }
-                    Picker(isUKConfirmation ? "Existing Fuel Entries" : "Fuel Volume", selection: $volume) {
+                    
+                    Picker("Fuel Volume", selection: $volume) {
                         ForEach(VolumeUnits.allCases, id: \.self) { unit in
                             Text(unit.settingsName).tag(unit)
                         }
                     }
+                    
                     Picker("Fuel Economy", selection: $economy) {
                         ForEach(FuelEconomyUnits.allCases, id: \.self) { unit in
                             Text(unit.settingsName).tag(unit)
                         }
                     }
-                } header: {
-                    Text(isUKConfirmation ? "How did you enter fuel in your existing fill-ups?" : "Which units did you use for your existing records?")
                 } footer: {
-                    Text("Socket now lets you choose units for each vehicle. Your existing numbers won't be changed.")
+                    Text("Your saved numbers won't be changed—this only labels your existing records. You can change units anytime when editing a vehicle.")
                 }
             }
-            .navigationTitle("Units for Your Vehicles")
+            .listSectionSpacing(0)
             .navigationBarTitleDisplayMode(.inline)
-            .interactiveDismissDisabled(!isUKConfirmation)
-            .toolbar {
-                if isUKConfirmation {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Not Now") { dismiss() }
+            .interactiveDismissDisabled(true)
+            .safeAreaInset(edge: .bottom) {
+                BottomButtonBar {
+                    BottomButton("Confirm") {
+                        save()
                     }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Apply") { save() }
                 }
             }
             .alert("Unable to Save Changes", isPresented: $showingSaveError) {
