@@ -40,8 +40,17 @@ struct MaintenanceListView: View {
         .background(Color(.systemGroupedBackground))
         .overlay {
             if vehicle.sortedServicesArray.isEmpty {
-                EmptyMaintenanceListView {
-                    showingAddService = true
+                ContentUnavailableView {
+                    Label("No Services", systemImage: AppSection.maintenance.symbol())
+                } description: {
+                    Text("Start by setting up a routine maintenance service, then add a log each time it is completed.")
+                } actions: {
+                    Button("Set Up Service") {
+                        showingAddService = true
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.regular)
+                    .tint(AppSection.maintenance.color)
                 }
             }
         }
@@ -79,27 +88,6 @@ struct MaintenanceListView: View {
 
 
 // MARK: - Subviews
-
-private struct EmptyMaintenanceListView: View {
-    let action: () -> Void
-    
-    var body: some View {
-        ContentUnavailableView {
-            Label("No Services", systemImage: AppSection.maintenance.symbol())
-        } description: {
-            Text("Start by setting up a routine maintenance service, then add a log each time it is completed.")
-        } actions: {
-            Button {
-                action()
-            } label: {
-                Label("Set Up a Service", image: "checklist.unchecked.square.badge.plus")
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .tint(AppSection.maintenance.color)
-        }
-    }
-}
 
 private struct ServiceListRowView: View {
     @ObservedObject var service: Service

@@ -84,6 +84,13 @@ struct RepairsListView: View {
                     Label("No Repairs", systemImage: AppSection.repairs.symbol())
                 } description: {
                     Text("Record unexpected work, such as battery replacement or engine repair.")
+                } actions: {
+                    Button("Add Repair") {
+                        showingAddRepair = true
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.regular)
+                    .tint(AppSection.repairs.color)
                 }
             } else if filteredRepairs.isEmpty {
                 ContentUnavailableView.search(text: searchText)

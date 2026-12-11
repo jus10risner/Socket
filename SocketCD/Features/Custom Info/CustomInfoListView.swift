@@ -47,6 +47,13 @@ struct CustomInfoListView: View {
                     Label("No Vehicle Info", systemImage: AppSection.customInfo.symbol())
                 } description: {
                     Text("Keep vehicle details here, such as VIN, tire size, or insurance documents.")
+                } actions: {
+                    Button("Add Info") {
+                        showingAddCustomInfo = true
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.regular)
+                    .tint(AppSection.customInfo.color)
                 }
             }
         }

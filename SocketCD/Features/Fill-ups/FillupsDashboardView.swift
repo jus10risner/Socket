@@ -79,6 +79,13 @@ struct FillupsDashboardView: View {
                     Label("No Fill-ups", systemImage: AppSection.fillups.symbol())
                 } description: {
                     Text("Log each time you refuel to see fuel economy trends over time.")
+                } actions: {
+                    Button("Add Fill-up") {
+                        showingAddFillup = true
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.regular)
+                    .tint(AppSection.fillups.color)
                 }
             }
         }
