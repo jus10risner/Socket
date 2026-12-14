@@ -21,7 +21,7 @@ struct VehicleListView: View {
     var body: some View {
         Group {
             if vehicles.isEmpty {
-                EmptyVehicleListView()
+                EmptyVehicleListView(showingAddVehicle: $showingAddVehicle)
             } else {
                 List(selection: $selectedVehicle) {
                     ForEach(vehicles) { vehicle in

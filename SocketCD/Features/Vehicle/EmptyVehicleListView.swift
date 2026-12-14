@@ -10,6 +10,7 @@ import SwiftUI
 
 struct EmptyVehicleListView: View {
     @ObservedObject private var monitor = CloudKitSyncMonitor.shared
+    @Binding var showingAddVehicle: Bool
     
     var body: some View {
         if monitor.isCheckingForVehicles && monitor.accountStatus != .noAccount {
@@ -27,19 +28,26 @@ struct EmptyVehicleListView: View {
         } else {
             ContentUnavailableView {
                 Label {
-                    Text("Add a Vehicle")
+                    Text("No Vehicles")
                 } icon: {
-                    Image(systemName: "car.fill")
+                    Image(systemName: "car.2.fill")
+                        .symbolRenderingMode(.hierarchical)
                         .foregroundStyle(.accent)
                         .imageScale(.large)
                 }
             } description: {
-                Text("Tap the plus button to get started.")
+                Text("Add one to begin logging maintenance, repairs, and fill-ups.")
+            } actions: {
+                Button("Add Vehicle") {
+                    showingAddVehicle = true
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.regular)
             }
         }
     }
 }
 
 #Preview {
-    EmptyVehicleListView()
+    EmptyVehicleListView(showingAddVehicle: .constant(false))
 }

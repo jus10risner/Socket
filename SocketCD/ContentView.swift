@@ -38,7 +38,11 @@ struct ContentView: View {
                 DashboardView(vehicle: vehicle, selectedVehicle: $selectedVehicle)
                     .id(vehicle.objectID)
             } else {
-                emptyDetailListView
+                ContentUnavailableView {
+                    Text("No Vehicle Selected")
+                } description: {
+                    Text("Select a vehicle from the sidebar to see details here.")
+                }
             }
         }
         .navigationSplitViewStyle(.balanced)
@@ -107,28 +111,7 @@ struct ContentView: View {
             }
         }
     }
-    
-    
-    // MARK: - Views
-    
-    private var emptyDetailListView: some View {
-        Group {
-            if vehicles.isEmpty {
-                ContentUnavailableView("Add a Vehicle", systemImage: "arrow.left", description: Text("To get started, add a vehicle to your list."))
-                    .symbolEffect(.pulse)
-            } else {
-                ContentUnavailableView("No Vehicle Selected", systemImage: "car.2.fill", description: Text("Choose a vehicle to see details here."))
-            }
-        }
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text(" ")
-                    .opacity(0)
-            }
-        }
-        .navigationBarTitleDisplayMode(.large)
-    }
-    
+
     
     // MARK: - Computed Properties
     
