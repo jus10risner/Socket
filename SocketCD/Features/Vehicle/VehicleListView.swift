@@ -40,9 +40,11 @@ struct VehicleListView: View {
                     }
                     .listRowSeparator(.hidden)
                 }
+                .contentMargins(.top, 4, for: .scrollContent)
             }
         }
         .navigationTitle("Vehicles")
+        .toolbarTitleDisplayMode(.inlineLarge)
         .listRowSpacing(5)
         .scrollIndicators(.hidden)
         .sheet(isPresented: $showingSettings) {
