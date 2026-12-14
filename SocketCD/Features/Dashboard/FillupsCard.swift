@@ -50,8 +50,8 @@ struct FillupsCard: View {
         } detail: {
             if let fillup = latestValidFillup {
                 CardTextView(
-                    headline: "\(Double(fillup.fuelEconomy()).formatted(.number.precision(.fractionLength(1)))) \(vehicle.fuelEconomyUnit.displayName)",
-                    subheadline: "Based on your \(formattedFuelEconomyDate(fillup.date)) fill-up"
+                    headline: "\(fillup.fuelEconomy().formatted(.number.precision(.fractionLength(1)))) \(vehicle.fuelEconomyUnit.displayName)",
+                    subheadline: fuelEconomySubheadline(for: fillup)
                 )
             } else {
                 CardTextView(
@@ -93,18 +93,21 @@ struct FillupsCard: View {
         validFuelEconomies.dropFirst().first
     }
 
-    private var fuelEconomyTrendDescription: String {
-        guard let latestFuelEconomy, let previousFuelEconomy else {
-            return String(localized: "No fuel economy trend available")
-        }
+    private var formattedFuelEconomyChange: String? {
+        guard let latestFuelEconomy, let previousFuelEconomy else { return nil }
+        let change = ((latestFuelEconomy - previousFuelEconomy) * 10).rounded() / 10
+        guard change != 0 else { return nil }
+        return change.formatted(
+            .number.precision(.fractionLength(1)).sign(strategy: .always(includingZero: false))
+        )
+    }
 
-        if latestFuelEconomy > previousFuelEconomy {
-            return String(localized: "Fuel economy is trending up")
-        } else if latestFuelEconomy < previousFuelEconomy {
-            return String(localized: "Fuel economy is trending down")
-        } else {
-            return String(localized: "Fuel economy is unchanged")
+    private func fuelEconomySubheadline(for fillup: Fillup) -> String {
+        let date = formattedFuelEconomyDate(fillup.date)
+        if let change = formattedFuelEconomyChange {
+            return String(localized: "\(change) • \(date) full tank", comment: "Fill-ups card subtitle. The first value is the signed fuel economy change, and the second is the date of the latest full tank reading.")
         }
+        return String(localized: "\(date) full tank")
     }
 
     private var accessibilityValue: String {
@@ -118,11 +121,10 @@ struct FillupsCard: View {
 
         let economy = fillup.fuelEconomy().formatted(.number.precision(.fractionLength(1)))
         let date = formattedFuelEconomyDate(fillup.date)
-        if previousFuelEconomy == nil {
-            return String(localized: "\(economy) \(vehicle.fuelEconomyUnit.fullName). Based on your \(date) fill-up.")
-        } else {
-            return String(localized: "\(economy) \(vehicle.fuelEconomyUnit.fullName). \(fuelEconomyTrendDescription). Based on your \(date) fill-up.")
+        if let change = formattedFuelEconomyChange {
+            return String(localized: "\(economy) \(vehicle.fuelEconomyUnit.fullName). Change from previous reading: \(change). Last full tank: \(date).")
         }
+        return String(localized: "\(economy) \(vehicle.fuelEconomyUnit.fullName). Last full tank: \(date).")
     }
 }
 

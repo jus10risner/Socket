@@ -10,7 +10,7 @@ import SwiftUI
 struct CardTextView: View {
     let headline: String
     let subheadline: String
-    
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(headline)
