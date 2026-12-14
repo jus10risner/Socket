@@ -10,32 +10,53 @@ private enum Field: Hashable {
 }
 
 struct NotificationSettingsView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var settings: AppSettingsStore
+    @State private var notificationsAuthorized: Bool?
     @FocusState private var focusedField: Field?
 
     var body: some View {
-        List {
-            MaintenanceDueAlertsSection(
-                distanceBeforeMaintenance: $settings.distanceBeforeMaintenance,
-                daysBeforeMaintenance: $settings.daysBeforeMaintenance,
-                focusedField: $focusedField
-            )
+        Form {
+            switch notificationsAuthorized {
+            case true?:
+                MaintenanceDueAlertsSection(
+                    isEnabled: $settings.serviceReminderEnabled,
+                    distanceBeforeMaintenance: $settings.distanceBeforeMaintenance,
+                    daysBeforeMaintenance: $settings.daysBeforeMaintenance,
+                    focusedField: $focusedField
+                )
 
-            OdometerUpdatesSection(
-                isEnabled: $settings.odometerReminderEnabled,
-                intervalDays: $settings.odometerReminderIntervalDays,
-                focusedField: $focusedField
-            )
+                OdometerUpdatesSection(
+                    isEnabled: $settings.odometerReminderEnabled,
+                    intervalDays: $settings.odometerReminderIntervalDays,
+                    focusedField: $focusedField
+                )
 
-            IOSNotificationSettingsSection()
+                IOSNotificationSettingsSection()
 
 #if DEBUG
-            NotificationTestingSection()
+                NotificationTestingSection()
 #endif
+            case false?:
+                NotificationsUnavailableSection()
+            case nil:
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            let isAuthorized = await SystemNotificationCenterClient().isAuthorized()
+            guard !Task.isCancelled else { return }
+            if !isAuthorized {
+                focusedField = nil
+            }
+            notificationsAuthorized = isAuthorized
         }
         .keyboardToolbar(
             isFocused: focusedField != nil,
-            canMovePrevious: focusedField != .distanceAlert,
+            canMovePrevious: focusedField == .daysAlert ||
+                (focusedField == .odometerAlert && settings.serviceReminderEnabled),
             canMoveNext: focusedField == .distanceAlert ||
                 (focusedField == .daysAlert && settings.odometerReminderEnabled),
             onPrevious: focusPreviousField,
@@ -45,6 +66,12 @@ struct NotificationSettingsView: View {
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
+        .onChange(of: settings.serviceReminderEnabled) {
+            if !settings.serviceReminderEnabled && (focusedField == .distanceAlert || focusedField == .daysAlert) {
+                focusedField = nil
+            }
+            refreshNotifications()
+        }
         .onChange(of: settings.distanceBeforeMaintenance) {
             refreshNotifications()
         }
@@ -52,9 +79,6 @@ struct NotificationSettingsView: View {
             refreshNotifications()
         }
         .onChange(of: settings.odometerReminderEnabled) { wasEnabled, isEnabled in
-            if !isEnabled && focusedField == .odometerAlert {
-                focusedField = .daysAlert
-            }
             if isEnabled && !wasEnabled {
                 NotificationManager.shared.resetOdometerReminderBaseline()
             }
@@ -71,7 +95,7 @@ struct NotificationSettingsView: View {
         switch focusedField {
         case .daysAlert:
             focusedField = .distanceAlert
-        case .odometerAlert:
+        case .odometerAlert where settings.serviceReminderEnabled:
             focusedField = .daysAlert
         default:
             break
@@ -97,29 +121,35 @@ struct NotificationSettingsView: View {
 }
 
 private struct MaintenanceDueAlertsSection: View {
+    @Binding var isEnabled: Bool
     @Binding var distanceBeforeMaintenance: Int
     @Binding var daysBeforeMaintenance: Int
     @FocusState.Binding var focusedField: Field?
 
     var body: some View {
         Section {
-            LabeledContent("Distance Before Due") {
-                NumericInput("Distance", value: $distanceBeforeMaintenance, focus: $focusedField, field: .distanceAlert)
-                    .fontWeight(.medium)
+            Toggle("Service Reminders", isOn: $isEnabled.animation())
+                .tint(.accent)
+
+            if isEnabled {
+                LabeledContent("Distance Before Due") {
+                    NumericInput("Distance", value: $distanceBeforeMaintenance, focus: $focusedField, field: .distanceAlert)
+                        .fontWeight(.medium)
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { focusedField = .distanceAlert }
+
+                LabeledContent("Days Before Due") {
+                    NumericInput("Days", value: $daysBeforeMaintenance, focus: $focusedField, field: .daysAlert)
+                        .fontWeight(.medium)
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { focusedField = .daysAlert }
             }
-            .contentShape(Rectangle())
-            .onTapGesture { focusedField = .distanceAlert }
-            
-            LabeledContent("Days Before Due") {
-                NumericInput("Days", value: $daysBeforeMaintenance, focus: $focusedField, field: .daysAlert)
-                    .fontWeight(.medium)
-            }
-            .contentShape(Rectangle())
-            .onTapGesture { focusedField = .daysAlert }
-        } header: {
-            Text("Service Reminders")
         } footer: {
-            Text("Distance is measured in each vehicle’s selected units.")
+            if isEnabled {
+                Text("Distance is measured in each vehicle’s selected units.")
+            }
         }
         .multilineTextAlignment(.trailing)
         .keyboardType(.numberPad)
@@ -139,7 +169,7 @@ private struct OdometerUpdatesSection: View {
                     get: { isEnabled },
                     set: { newValue in
                         if !newValue && focusedField == .odometerAlert {
-                            focusedField = .daysAlert
+                            focusedField = nil
                         }
 
                         withAnimation {
@@ -175,6 +205,37 @@ private struct OdometerUpdatesSection: View {
 
     private func validateInterval() {
         intervalDays = max(1, intervalDays)
+    }
+}
+
+private struct NotificationsUnavailableSection: View {
+    var body: some View {
+        Section {
+            ContentUnavailableView {
+                Label {
+                    Text("Enable Notifications")
+                        .font(.headline)
+                } icon: {
+                    Image(systemName: "bell.badge")
+                        .imageScale(.small)
+                }
+            } description: {
+                Text("Allow notifications for Socket in Settings to receive and manage reminders.")
+                    .font(.subheadline)
+            } actions: {
+                Button("Open Settings") {
+                    Task {
+                        if let url = URL(string: UIApplication.openNotificationSettingsURLString),
+                           await UIApplication.shared.open(url) {
+                            return
+                        }
+                        await AppSettingsStore.openSocketSettings()
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.regular)
+            }
+        }
     }
 }
 

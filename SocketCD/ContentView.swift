@@ -139,6 +139,7 @@ struct ContentView: View {
     
     // Badge number for the app icon
     private var notificationBadgeNumber: Int {
+        guard settings.serviceReminderEnabled else { return 0 }
         let allServices = vehicles.flatMap { $0.sortedServicesArray }
         let servicesDue = allServices.filter { $0.serviceStatus == .due || $0.serviceStatus == .overDue }
         

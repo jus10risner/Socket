@@ -52,6 +52,10 @@ class AppSettingsStore: ObservableObject {
         willSet { objectWillChange.send() }
     }
     
+    @AppStorage("serviceReminderEnabled") var serviceReminderEnabled: Bool = true {
+        willSet { objectWillChange.send() }
+    }
+
     @AppStorage("distanceBeforeMaintenance") var distanceBeforeMaintenance: Int = 500 {
         willSet { objectWillChange.send() }
     }
@@ -87,6 +91,10 @@ class AppSettingsStore: ObservableObject {
         let hasExistingInstallation = defaults.string(forKey: "savedAppVersion")?.isEmpty == false
             || (defaults.object(forKey: "welcomeViewPresented") != nil
                 && !defaults.bool(forKey: "welcomeViewPresented"))
+
+        if defaults.object(forKey: "odometerReminderEnabled") == nil {
+            odometerReminderEnabled = !hasExistingInstallation && !hasExistingUnitPreferences
+        }
 
         // Record this before new-install regional defaults are written. A missing
         // preference on an older installation means the old app's default.

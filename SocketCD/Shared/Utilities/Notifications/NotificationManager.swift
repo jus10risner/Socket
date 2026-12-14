@@ -127,20 +127,42 @@ final class NotificationManager {
     }
 
     private func reconcileNotifications() async {
-        guard await center.isAuthorized() else { return }
-
-        let desired = desiredNotifications()
-        await reconcileNotifications(desired)
+        let isAuthorized = await center.isAuthorized()
+        let serviceRemindersEnabled = AppSettingsStore.shared.serviceReminderEnabled
+        let desired = desiredNotifications(serviceRemindersEnabled: serviceRemindersEnabled)
+        await reconcileNotifications(
+            desired,
+            canSchedule: isAuthorized,
+            serviceRemindersEnabled: serviceRemindersEnabled
+        )
     }
 
-    private func reconcileNotifications(_ desired: [String: DesiredNotification]) async {
+    private func reconcileNotifications(
+        _ desired: [String: DesiredNotification],
+        canSchedule: Bool = true,
+        serviceRemindersEnabled: Bool = true
+    ) async {
         let pending = await center.pendingRequests()
         let delivered = await center.deliveredRequests()
 
+        if !serviceRemindersEnabled {
+            let prefix = "\(Self.identifierPrefix)maintenance."
+            let deliveredIDs = Set(delivered.map(\.identifier))
+            // A canceled request must not count as a reminder already sent for this service cycle.
+            for request in pending where request.identifier.hasPrefix(prefix) && !deliveredIDs.contains(request.identifier) {
+                if let serviceID = UUID(uuidString: String(request.identifier.dropFirst(prefix.count))) {
+                    maintenanceLedger.removeEntry(for: serviceID)
+                }
+            }
+        }
+
         if !defaults.bool(forKey: Self.legacyMigrationKey) {
+            guard canSchedule || !serviceRemindersEnabled else { return }
             center.removeAllPending()
             center.removeAllDelivered()
             defaults.set(true, forKey: Self.legacyMigrationKey)
+
+            guard canSchedule else { return }
 
             for notification in desired.values {
                 do {
@@ -168,6 +190,8 @@ final class NotificationManager {
             .map(\.identifier)
             .filter { !desiredIDs.contains($0) }
         center.removeDelivered(withIdentifiers: obsoleteDeliveredIDs)
+
+        guard canSchedule else { return }
 
         for (identifier, notification) in desired {
             let request = notification.request
@@ -205,7 +229,7 @@ final class NotificationManager {
     }
 #endif
 
-    private func desiredNotifications(now: Date = .now) -> [String: DesiredNotification] {
+    private func desiredNotifications(serviceRemindersEnabled: Bool, now: Date = .now) -> [String: DesiredNotification] {
         let context = DataController.shared.container.viewContext
         let vehicles = (try? context.fetch(Vehicle.fetchRequest())) ?? []
         let settings = AppSettingsStore.shared
@@ -219,7 +243,8 @@ final class NotificationManager {
                 guard let serviceID = service.id else { continue }
                 currentServiceIDs.insert(serviceID)
 
-                if let notification = maintenanceNotification(
+                if serviceRemindersEnabled,
+                   let notification = maintenanceNotification(
                     for: service,
                     serviceID: serviceID,
                     vehicle: vehicle,
