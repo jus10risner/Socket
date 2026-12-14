@@ -10,8 +10,8 @@ import SwiftUI
 
 struct FuelEconomyChartView: View {
     private struct Viewport {
-        var position: Date = .now
-        var domainLength: TimeInterval = 60 * 60 * 24 * 183
+        var position: Date
+        var domainLength: TimeInterval
     }
 
     private enum Timing {
@@ -19,6 +19,8 @@ struct FuelEconomyChartView: View {
         static let fadeIn = 0.2
         static let scrollSettleDelay = Duration.milliseconds(350)
         static let transitionDelay = Duration.milliseconds(150)
+        static let resizeDuration = 0.25
+        static let initialLayoutSettleDelay = Duration.milliseconds(350)
     }
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -31,18 +33,18 @@ struct FuelEconomyChartView: View {
 
     @Binding var selectedDateRange: DateRange
     @State private var selectedDate: Date?
-    @State private var viewport = Viewport()
-    @State private var settledViewport = Viewport()
+    @State private var viewport: Viewport
+    @State private var settledViewport: Viewport
     @State private var contentOpacity = 1.0
-    @State private var displayedDateRange: DateRange = .threeMonths
-    @State private var resizePlotOpacity = 1.0
-    @State private var chartLayoutID = 0
-    @State private var resizeScrollPosition: Date?
+    @State private var displayedDateRange: DateRange
+
+    @State private var chartLayoutSize: CGSize?
+    @State private var hasSettledInitialSize = false
     @State private var rangeTransitionTask: Task<Void, Never>?
-    @State private var resizeTransitionTask: Task<Void, Never>?
     @State private var isReturningToLatest = false
 
-    private let selectionTolerance: TimeInterval = 60 * 60 * 24
+    // Add room after the latest reading so the scroll viewport doesn’t clip its marker.
+    private static let trailingPaddingFraction = 0.02
 
     init(
         data: [ChartPoint],
@@ -67,10 +69,9 @@ struct FuelEconomyChartView: View {
         self._selectedDateRange = selectedDateRange
 
         let range = selectedDateRange.wrappedValue
-        let duration = range.chartDuration
-        let initialViewport = Viewport(
-            position: (data.last?.date ?? initialLatestDate).addingTimeInterval(-duration),
-            domainLength: duration
+        let initialViewport = Self.latestViewport(
+            for: range,
+            endingAt: data.last?.date ?? initialLatestDate
         )
         _viewport = State(initialValue: initialViewport)
         _settledViewport = State(initialValue: initialViewport)
@@ -81,20 +82,33 @@ struct FuelEconomyChartView: View {
         VStack(alignment: .leading, spacing: 16) {
             header
 
-            chart
-                .id(chartLayoutID)
-                .frame(maxWidth: .infinity)
-                .frame(height: horizontalSizeClass == .regular ? 350 : 200)
-                .allowsHitTesting(resizePlotOpacity == 1 && !isReturningToLatest)
-                .onGeometryChange(for: CGFloat.self) { proxy in
-                    proxy.size.width.rounded()
-                } action: { oldWidth, newWidth in
-                    guard oldWidth > 0, abs(newWidth - oldWidth) > 1 else {
-                        return
-                    }
-                    
-                    handleChartWidthChange()
-                }
+            GeometryReader { geometry in
+                let layoutSize = chartLayoutSize ?? geometry.size
+                let widthScale = layoutSize.width > 0 ? geometry.size.width / layoutSize.width : 1
+                let heightScale = layoutSize.height > 0 ? geometry.size.height / layoutSize.height : 1
+
+                chart
+                    .frame(width: layoutSize.width, height: layoutSize.height)
+                    .scaleEffect(x: widthScale, y: heightScale, anchor: .topLeading)
+                    .animation(
+                        hasSettledInitialSize && !reduceMotion ? .easeInOut(duration: Timing.resizeDuration) : nil,
+                        value: geometry.size
+                    )
+                    .allowsHitTesting(!isReturningToLatest)
+            }
+            .frame(height: horizontalSizeClass == .regular ? 350 : 200)
+            .onGeometryChange(for: CGSize.self) { geometry in
+                geometry.size
+            } action: { size in
+                guard !hasSettledInitialSize, size.width > 0, size.height > 0 else { return }
+                chartLayoutSize = size
+            }
+            .task(id: chartLayoutSize) {
+                guard !hasSettledInitialSize, chartLayoutSize != nil else { return }
+                try? await Task.sleep(for: Timing.initialLayoutSettleDelay)
+                guard !Task.isCancelled else { return }
+                hasSettledInitialSize = true
+            }
         }
         .onAppear {
             resetChartPosition()
@@ -120,7 +134,6 @@ struct FuelEconomyChartView: View {
         .onDisappear {
             rangeTransitionTask?.cancel()
             isReturningToLatest = false
-            resizeTransitionTask?.cancel()
         }
     }
 
@@ -139,48 +152,41 @@ struct FuelEconomyChartView: View {
             .buttonBorderShape(.circle)
             .controlSize(.large)
             .tint(AppSection.fillups.color)
-//            .accessibilityLabel("Show latest fuel economy")
             .opacity(isViewingHistory ? 1 : 0)
             .animation(reduceMotion ? nil : .easeOut(duration: Timing.fadeIn), value: isViewingHistory)
-            .disabled(!isViewingHistory || isReturningToLatest || contentOpacity < 1 || resizePlotOpacity < 1)
+            .disabled(!isViewingHistory || isReturningToLatest || contentOpacity < 1)
             .accessibilityHidden(!isViewingHistory)
         }
     }
 
     private var isViewingHistory: Bool {
         // Ignore subsecond rounding at the chart's trailing scroll boundary.
-        let latestStart = latestDate.addingTimeInterval(-viewport.domainLength)
+        let latestStart = trailingDate(for: viewport.domainLength).addingTimeInterval(-viewport.domainLength)
         return !data.isEmpty && viewport.position < latestStart.addingTimeInterval(-1)
     }
 
     private var headerSummary: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 2) {
             if let selectedPoint {
-                Text("Selected Fuel Economy")
+                Text("Fuel Economy")
                     .font(.headline)
                     .foregroundStyle(.secondary)
+                    .padding(.bottom, 5)
 
                 fuelEconomyText(for: selectedPoint)
 
-                Text(
-                    selectedPoint.date,
-                    format: .dateTime.month(.abbreviated).day().year()
-                )
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                Text(selectedPoint.date, format: .dateTime.month(.abbreviated).day().year())
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             } else {
                 Text("Average Fuel Economy")
                     .font(.headline)
+                    .foregroundStyle(.secondary)
+                    .padding(.bottom, 5)
 
                 visibleAverageFuelEconomyValue
-                    .font(.title2.bold())
-                    .monospacedDigit()
-                    .contentTransition(
-                        .numericText(value: visibleAverageFuelEconomy ?? 0)
-                    )
-                    .accessibilityLabel(
-                        "Average fuel economy for the visible chart range, \(visibleAverageFuelEconomyValue)"
-                    )
+                    .contentTransition(.numericText(value: visibleAverageFuelEconomy ?? 0))
+                    .accessibilityLabel("Average fuel economy for the visible chart range, \(visibleAverageFuelEconomyValue)")
 
                 Text(visibleAverageDateRangeText)
                     .font(.footnote)
@@ -195,7 +201,7 @@ struct FuelEconomyChartView: View {
         }
 
         return Text(
-            "\(Text(average.formatted(.number.precision(.fractionLength(1)))).font(.title.bold())) \(Text(fuelEconomyUnit.displayName).font(.title3.bold()).foregroundStyle(.secondary))"
+            "\(Text(average.formatted(.number.precision(.fractionLength(1)))).monospacedDigit().font(.title.bold())) \(Text(fuelEconomyUnit.displayName).font(.title3.bold()).foregroundStyle(.secondary))"
         )
     }
 
@@ -222,7 +228,7 @@ struct FuelEconomyChartView: View {
     }
 
     private var settledWindow: Range<Date> {
-        let latestValidStart = latestDate.addingTimeInterval(
+        let latestValidStart = trailingDate(for: settledViewport.domainLength).addingTimeInterval(
             -settledViewport.domainLength
         )
         let earliestValidStart = min(
@@ -234,7 +240,7 @@ struct FuelEconomyChartView: View {
             latestValidStart
         )
 
-        return start..<start.addingTimeInterval(settledViewport.domainLength)
+        return start..<min(latestDate, start.addingTimeInterval(settledViewport.domainLength))
     }
 
     private func insertionIndex(for date: Date, afterMatches: Bool = false) -> Int {
@@ -256,18 +262,11 @@ struct FuelEconomyChartView: View {
 
     private func fuelEconomyText(for point: ChartPoint) -> some View {
         Text(
-            "\(Text("\(point.value, specifier: "%.1f")").font(.title.bold())) \(Text(fuelEconomyUnit.displayName).font(.title3.bold()).foregroundStyle(.secondary))"
+            "\(Text("\(point.value, specifier: "%.1f")").monospacedDigit().font(.title.bold())) \(Text(fuelEconomyUnit.displayName).font(.title3.bold()).foregroundStyle(.secondary))"
         )
-        .monospacedDigit()
-        .accessibilityLabel(
-            "\(point.value, specifier: "%.1f") \(fuelEconomyUnit.fullName)"
-        )
+        .accessibilityLabel("\(point.value, specifier: "%.1f") \(fuelEconomyUnit.fullName)")
     }
 
-    private var plotOpacity: Double {
-        contentOpacity * resizePlotOpacity
-    }
-    
     private var chart: some View {
         Chart {
             chartContent
@@ -308,8 +307,17 @@ struct FuelEconomyChartView: View {
         .chartScrollPosition(x: $viewport.position)
         .chartXSelection(value: $selectedDate)
         .chartOverlay { proxy in
-            selectionOverlay(for: proxy)
+            pointOverlay(for: proxy)
         }
+    }
+
+    private var visiblePoints: ArraySlice<ChartPoint> {
+        let latestStart = trailingDate(for: viewport.domainLength).addingTimeInterval(-viewport.domainLength)
+        let start = min(max(viewport.position, xAxisDomain.lowerBound), latestStart)
+        let end = start.addingTimeInterval(viewport.domainLength)
+        let firstIndex = insertionIndex(for: start)
+        let endIndex = insertionIndex(for: end, afterMatches: true)
+        return data[firstIndex..<endIndex]
     }
 
     @ChartContentBuilder
@@ -329,7 +337,7 @@ struct FuelEconomyChartView: View {
                         lineJoin: .round
                     )
                 )
-                .opacity(plotOpacity)
+                .opacity(contentOpacity)
             }
         }
 
@@ -351,20 +359,19 @@ struct FuelEconomyChartView: View {
                         endPoint: .bottom
                     )
                 )
-                .opacity(plotOpacity)
+                .opacity(contentOpacity)
                 .accessibilityHidden(true)
             }
-        } else {
-            ForEach(data) { point in
-                PointMark(
-                    x: .value("Date", point.date),
-                    y: .value("Fuel Economy", point.value)
-                )
-                .symbolSize(45)
-                .foregroundStyle(AppSection.fillups.color)
-                .opacity(plotOpacity)
-                .accessibilityHidden(true)
-            }
+        }
+
+        // Keep the plot available to the marker overlay when there’s no line or area.
+        if data.count == 1, let point = data.first {
+            PointMark(
+                x: .value("Date", point.date),
+                y: .value("Fuel Economy", point.value)
+            )
+            .opacity(0)
+            .accessibilityHidden(true)
         }
 
         if let selectedPoint {
@@ -373,13 +380,37 @@ struct FuelEconomyChartView: View {
             )
             .foregroundStyle(Color.secondary)
             .lineStyle(StrokeStyle(lineWidth: 1))
-            .opacity(plotOpacity)
+            .opacity(contentOpacity)
             .accessibilityHidden(true)
         }
     }
 
-    private func selectionOverlay(for proxy: ChartProxy) -> some View {
+    private func pointOverlay(for proxy: ChartProxy) -> some View {
         GeometryReader { geometry in
+            let points = visiblePoints
+            let markerDiameter: CGFloat = 8
+            if points.count <= 40,
+               let plotFrame = proxy.plotFrame,
+               let containerFrame = proxy.plotContainerFrame {
+                let plot = geometry[plotFrame]
+                let visiblePlot = geometry[containerFrame].insetBy(dx: markerDiameter / 2, dy: markerDiameter / 2)
+
+                ForEach(points) { point in
+                    if let x = proxy.position(forX: point.date),
+                       let y = proxy.position(forY: point.value) {
+                        let center = CGPoint(x: plot.minX + x, y: plot.minY + y)
+                        if visiblePlot.contains(center) {
+                            Circle()
+                                .fill(Color(.systemBackground))
+                                .strokeBorder(AppSection.fillups.color, lineWidth: 1.5)
+                                .frame(width: markerDiameter, height: markerDiameter)
+                                .position(center)
+                                .opacity(contentOpacity)
+                        }
+                    }
+                }
+            }
+
             if let selectedPoint,
                let plotFrame = proxy.plotFrame,
                let xPosition = proxy.position(forX: selectedPoint.date),
@@ -393,61 +424,56 @@ struct FuelEconomyChartView: View {
                         x: frame.origin.x + xPosition,
                         y: frame.origin.y + yPosition
                     )
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
             }
         }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private var latestDate: Date {
         data.last?.date ?? initialLatestDate
     }
 
+    private func trailingDate(for domainLength: TimeInterval) -> Date {
+        latestDate.addingTimeInterval(domainLength * Self.trailingPaddingFraction)
+    }
+
     private var xAxisDomain: ClosedRange<Date> {
-        let windowStart = latestDate.addingTimeInterval(
-            -viewport.domainLength
-        )
+        let trailingDate = trailingDate(for: viewport.domainLength)
+        let windowStart = trailingDate.addingTimeInterval(-viewport.domainLength)
         let earliestDate = data.first?.date ?? latestDate
 
-        return min(earliestDate, windowStart)...latestDate
+        return min(earliestDate, windowStart)...trailingDate
     }
 
     private var targetViewport: Viewport {
-        let domainLength = selectedDateRange.chartDuration
+        Self.latestViewport(for: selectedDateRange, endingAt: latestDate)
+    }
+
+    private static func latestViewport(for range: DateRange, endingAt latestDate: Date) -> Viewport {
+        let start = range.chartStart(before: latestDate)
+        let duration = latestDate.timeIntervalSince(start)
         return Viewport(
-            position: latestDate.addingTimeInterval(-domainLength),
-            domainLength: domainLength
+            position: start,
+            domainLength: duration / (1 - trailingPaddingFraction)
         )
     }
 
     private var selectedPoint: ChartPoint? {
-        guard let selectedDate, !data.isEmpty else { return nil }
+        guard let selectedDate else { return nil }
+        let points = visiblePoints
+        guard let firstPoint = points.first, let lastPoint = points.last else { return nil }
 
         let index = insertionIndex(for: selectedDate)
+        if index <= points.startIndex { return firstPoint }
+        if index >= points.endIndex { return lastPoint }
 
-        let point: ChartPoint
-        if index == 0 {
-            point = data[0]
-        } else if index == data.count {
-            point = data[data.count - 1]
-        } else {
-            let before = data[index - 1]
-            let after = data[index]
-            point = abs(before.date.timeIntervalSince(selectedDate)) <
-                abs(after.date.timeIntervalSince(selectedDate))
-                ? before
-                : after
-        }
-
-        let visibleStart = viewport.position.addingTimeInterval(-selectionTolerance)
-        let visibleEnd = viewport.position
-            .addingTimeInterval(viewport.domainLength + selectionTolerance)
-
-        guard point.date >= visibleStart, point.date <= visibleEnd else {
-            return nil
-        }
-
-        return point
+        let before = points[index - 1]
+        let after = points[index]
+        return abs(before.date.timeIntervalSince(selectedDate)) <
+            abs(after.date.timeIntervalSince(selectedDate))
+            ? before
+            : after
     }
 
     private func scrollToLatest() {
@@ -457,9 +483,6 @@ struct FuelEconomyChartView: View {
         }
 
         rangeTransitionTask?.cancel()
-        resizeTransitionTask?.cancel()
-        resizeScrollPosition = nil
-        resizePlotOpacity = 1
         contentOpacity = 1
         selectedDate = nil
 
@@ -500,9 +523,6 @@ struct FuelEconomyChartView: View {
     private func resetChartPosition() {
         rangeTransitionTask?.cancel()
         isReturningToLatest = false
-        resizeTransitionTask?.cancel()
-        resizeScrollPosition = nil
-        resizePlotOpacity = 1
         selectedDate = nil
         contentOpacity = 1
         displayedDateRange = selectedDateRange
@@ -511,54 +531,9 @@ struct FuelEconomyChartView: View {
         settledViewport = newViewport
     }
 
-    private func handleChartWidthChange() {
-        rangeTransitionTask?.cancel()
-        isReturningToLatest = false
-        
-        if resizeScrollPosition == nil {
-            resizeScrollPosition = settledViewport.position
-            selectedDate = nil
-            
-            if reduceMotion {
-                resizePlotOpacity = 0
-            } else {
-                withAnimation(.easeOut(duration: Timing.fadeOut)) {
-                    resizePlotOpacity = 0
-                }
-            }
-        }
-        
-        resizeTransitionTask?.cancel()
-        resizeTransitionTask = Task { @MainActor in
-            try? await Task.sleep(for: Timing.transitionDelay)
-            guard !Task.isCancelled,
-                  let resizeScrollPosition else { return }
-            
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) {
-                viewport.position = resizeScrollPosition
-                settledViewport.position = resizeScrollPosition
-                selectedDate = nil
-                chartLayoutID += 1
-                self.resizeScrollPosition = nil
-            }
-            
-            if reduceMotion {
-                resizePlotOpacity = 1
-            } else {
-                withAnimation(.easeIn(duration: Timing.fadeIn)) {
-                    resizePlotOpacity = 1
-                }
-            }
-        }
-    }
-    
     private func transitionRange() {
         rangeTransitionTask?.cancel()
         isReturningToLatest = false
-        resizeTransitionTask?.cancel()
-        resizeScrollPosition = nil
         selectedDate = nil
 
         let newViewport = targetViewport
@@ -591,11 +566,13 @@ struct FuelEconomyChartView: View {
 }
 
 private extension DateRange {
-    var chartDuration: TimeInterval {
-        switch self {
-        case .threeMonths: 60 * 60 * 24 * 90
-        case .sixMonths: 60 * 60 * 24 * 183
-        case .year: 60 * 60 * 24 * 365
+    func chartStart(before date: Date) -> Date {
+        let months = switch self {
+        case .threeMonths: 3
+        case .sixMonths: 6
+        case .year: 12
         }
+        return Calendar.current.date(byAdding: .month, value: -months, to: date)
+            ?? date.addingTimeInterval(-Double(months) * 30 * 24 * 60 * 60)
     }
 }

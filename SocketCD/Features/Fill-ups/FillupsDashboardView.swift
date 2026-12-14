@@ -69,6 +69,7 @@ struct FillupsDashboardView: View {
                 }
             }
         }
+        .adaptiveListTopMargin()
         .sectionNavigationTitle(AppSection.fillups.title, vehicleName: vehicle.name)
         .scrollIndicators(.hidden)
         .scrollContentBackground(.hidden)
@@ -117,6 +118,13 @@ struct FillupsDashboardView: View {
             if let chartPoints, chartPoints.isEmpty {
                 FuelEconomySetupView(state: fuelEconomySetupState)
             } else {
+                FuelEconomyChartView(
+                    data: chartPoints ?? [],
+                    fuelEconomyUnit: vehicle.fuelEconomyUnit,
+                    selectedDateRange: $selectedDateRange,
+                    initialLatestDate: fillups.first?.date ?? .now
+                )
+                
                 Picker("Date Range", selection: $selectedDateRange) {
                     ForEach(DateRange.allCases, id: \.self) { range in
                         Text(range.rawValue)
@@ -127,13 +135,6 @@ struct FillupsDashboardView: View {
                 .pickerStyle(.segmented)
                 .disabled(chartPoints == nil)
                 .accessibilityHint("Selects the range for fuel economy data.")
-                
-                FuelEconomyChartView(
-                    data: chartPoints ?? [],
-                    fuelEconomyUnit: vehicle.fuelEconomyUnit,
-                    selectedDateRange: $selectedDateRange,
-                    initialLatestDate: fillups.first?.date ?? .now
-                )
             }
         }
         .padding(15)

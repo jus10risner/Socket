@@ -40,7 +40,7 @@ struct VehicleListView: View {
                     }
                     .listRowSeparator(.hidden)
                 }
-                .contentMargins(.top, 4, for: .scrollContent)
+                .adaptiveListTopMargin()
             }
         }
         .navigationTitle("Vehicles")
