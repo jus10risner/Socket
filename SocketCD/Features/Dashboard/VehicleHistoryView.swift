@@ -21,11 +21,17 @@ struct VehicleHistoryView: View {
         VehicleHistoryTimelineList(years: searchResults, vehicle: vehicle)
             .searchableWhenRecordsExist(hasEvents, text: $searchText, prompt: "Search History")
             .overlay {
-                if years.isEmpty {
+                if years.isEmpty && hasEvents {
                     ContentUnavailableView(
-                        "No Records",
+                        "No Matching Records",
+                        systemImage: "line.3.horizontal.decrease",
+                        description: Text("Choose a different record type or show all records.")
+                    )
+                } else if years.isEmpty {
+                    ContentUnavailableView(
+                        "No Records Yet",
                         systemImage: "clock.arrow.circlepath",
-                        description: Text("Maintenance, repairs, and fill-ups you log for this vehicle will appear here.")
+                        description: Text("Log maintenance, repairs, and fill-ups to build your vehicle's history.")
                     )
                 } else if searchResults.isEmpty {
                     ContentUnavailableView.search(text: searchText)
