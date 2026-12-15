@@ -69,7 +69,6 @@ struct FillupsDashboardView: View {
                 }
             }
         }
-        .adaptiveListTopMargin()
         .sectionNavigationTitle(AppSection.fillups.title, vehicleName: vehicle.name)
         .scrollIndicators(.hidden)
         .scrollContentBackground(.hidden)

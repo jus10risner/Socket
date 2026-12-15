@@ -9,15 +9,6 @@ import SwiftUI
 
 extension View {
     @ViewBuilder
-    func adaptiveListTopMargin() -> some View {
-        if #available(iOS 26, *) {
-            contentMargins(.top, 4, for: .scrollContent)
-        } else {
-            self
-        }
-    }
-
-    @ViewBuilder
     func searchableWhenRecordsExist(
         _ hasRecords: Bool,
         text: Binding<String>,

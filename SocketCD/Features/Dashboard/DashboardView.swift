@@ -66,6 +66,7 @@ struct DashboardView: View {
                         pendingOdometer = nil
                         showingUpdateOdometer = true
                     }
+                    .padding(.top, horizontalSizeClass == .compact ? 8 : 0)
 
                     DashboardCardGrid(
                         sections: dashboardSections,

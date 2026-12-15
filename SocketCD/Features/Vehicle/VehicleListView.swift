@@ -10,6 +10,7 @@ import SwiftUI
 
 struct VehicleListView: View {
     @Environment(\.managedObjectContext) var context
+    @Environment(\.horizontalSizeClass) var horizontalSizeClass
     @Binding var selectedVehicle: Vehicle?
     let usesExpandedNavigation: Bool
     
@@ -19,34 +20,33 @@ struct VehicleListView: View {
     @State private var showingSettings = false
     
     var body: some View {
-        Group {
-            if vehicles.isEmpty {
-                EmptyVehicleListView(showingAddVehicle: $showingAddVehicle)
-            } else {
-                List(selection: $selectedVehicle) {
-                    ForEach(vehicles) { vehicle in
-                        VehicleListRowView(
-                            vehicle: vehicle,
-                            isSelected: selectedVehicle == vehicle,
-                            usesExpandedNavigation: usesExpandedNavigation
-                        )
-                        .onTapGesture {
-                            selectedVehicle = vehicle
-                        }
-                    }
-                    .onMove {
-                        move(from: $0, to: $1)
-                        try? context.save()
-                    }
-                    .listRowSeparator(.hidden)
+        List(selection: $selectedVehicle) {
+            ForEach(vehicles) { vehicle in
+                VehicleListRowView(
+                    vehicle: vehicle,
+                    isSelected: selectedVehicle == vehicle,
+                    usesExpandedNavigation: usesExpandedNavigation
+                )
+                .onTapGesture {
+                    selectedVehicle = vehicle
                 }
-                .adaptiveListTopMargin()
             }
+            .onMove {
+                move(from: $0, to: $1)
+                try? context.save()
+            }
+            .listRowSeparator(.hidden)
         }
+        .contentMargins(.top, 8, for: .scrollContent)
         .navigationTitle("Vehicles")
         .toolbarTitleDisplayMode(.inlineLarge)
         .listRowSpacing(5)
         .scrollIndicators(.hidden)
+        .overlay {
+            if vehicles.isEmpty {
+                EmptyVehicleListView(showingAddVehicle: $showingAddVehicle)
+            }
+        }
         .sheet(isPresented: $showingSettings) {
             AppSettingsView()
         }
