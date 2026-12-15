@@ -19,8 +19,8 @@ struct FuelEconomyChartView: View {
         static let fadeIn = 0.2
         static let scrollSettleDelay = Duration.milliseconds(350)
         static let transitionDelay = Duration.milliseconds(150)
-        static let resizeDuration = 0.25
         static let initialLayoutSettleDelay = Duration.milliseconds(350)
+        static let resizeSettleDelay = Duration.milliseconds(150)
     }
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -39,7 +39,9 @@ struct FuelEconomyChartView: View {
     @State private var displayedDateRange: DateRange
 
     @State private var chartLayoutSize: CGSize?
-    @State private var hasSettledInitialSize = false
+    @State private var availableChartSize: CGSize?
+    @State private var chartLayoutID = 0
+    @State private var isResizing = false
     @State private var rangeTransitionTask: Task<Void, Never>?
     @State private var isReturningToLatest = false
 
@@ -84,30 +86,44 @@ struct FuelEconomyChartView: View {
 
             GeometryReader { geometry in
                 let layoutSize = chartLayoutSize ?? geometry.size
-                let widthScale = layoutSize.width > 0 ? geometry.size.width / layoutSize.width : 1
-                let heightScale = layoutSize.height > 0 ? geometry.size.height / layoutSize.height : 1
-
                 chart
+                    .id(chartLayoutID)
                     .frame(width: layoutSize.width, height: layoutSize.height)
-                    .scaleEffect(x: widthScale, y: heightScale, anchor: .topLeading)
-                    .animation(
-                        hasSettledInitialSize && !reduceMotion ? .easeInOut(duration: Timing.resizeDuration) : nil,
-                        value: geometry.size
-                    )
-                    .allowsHitTesting(!isReturningToLatest)
+                    .allowsHitTesting(!isResizing && !isReturningToLatest)
             }
             .frame(height: horizontalSizeClass == .regular ? 350 : 200)
+            .clipped()
             .onGeometryChange(for: CGSize.self) { geometry in
                 geometry.size
             } action: { size in
-                guard !hasSettledInitialSize, size.width > 0, size.height > 0 else { return }
-                chartLayoutSize = size
+                guard size.width > 0, size.height > 0 else { return }
+                availableChartSize = size
+                isResizing = chartLayoutSize != nil
             }
-            .task(id: chartLayoutSize) {
-                guard !hasSettledInitialSize, chartLayoutSize != nil else { return }
-                try? await Task.sleep(for: Timing.initialLayoutSettleDelay)
+            .task(id: availableChartSize) {
+                guard let availableChartSize else { return }
+                let delay = chartLayoutSize == nil ? Timing.initialLayoutSettleDelay : Timing.resizeSettleDelay
+                try? await Task.sleep(for: delay)
                 guard !Task.isCancelled else { return }
-                hasSettledInitialSize = true
+
+                guard let chartLayoutSize else {
+                    self.chartLayoutSize = availableChartSize
+                    return
+                }
+
+                if chartLayoutSize != availableChartSize {
+                    // Keep the scroll date while Charts creates the plot at its new size.
+                    var transaction = Transaction()
+                    transaction.disablesAnimations = true
+                    withTransaction(transaction) {
+                        self.chartLayoutSize = availableChartSize
+                        chartLayoutID += 1
+                    }
+
+                    try? await Task.sleep(for: .milliseconds(30))
+                    guard !Task.isCancelled else { return }
+                }
+                isResizing = false
             }
         }
         .onAppear {
@@ -134,6 +150,7 @@ struct FuelEconomyChartView: View {
         .onDisappear {
             rangeTransitionTask?.cancel()
             isReturningToLatest = false
+            isResizing = false
         }
     }
 
@@ -304,7 +321,10 @@ struct FuelEconomyChartView: View {
         }
         .chartScrollableAxes(.horizontal)
         .chartXVisibleDomain(length: viewport.domainLength)
-        .chartScrollPosition(x: $viewport.position)
+        .chartScrollPosition(x: Binding(
+            get: { viewport.position },
+            set: { if !isResizing { viewport.position = $0 } }
+        ))
         .chartXSelection(value: $selectedDate)
         .chartOverlay { proxy in
             pointOverlay(for: proxy)
