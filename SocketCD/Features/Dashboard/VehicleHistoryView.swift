@@ -298,7 +298,7 @@ private struct VehicleHistoryEventRow: View {
                 .font(.largeTitle)
                 .dynamicTypeSize(.large)
                 .symbolRenderingMode(.palette)
-                .foregroundStyle(.white, event.section.color.gradient)
+                .foregroundStyle(event.section.color, event.section.color.opacity(0.15))
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 3) {
