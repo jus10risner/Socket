@@ -32,7 +32,6 @@ struct CSVExportOptionsView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Export", systemImage: "checkmark") {
                         export(options)
-                        dismiss()
                     }
                     .labelStyle(.adaptive)
                     .disabled(!options.hasSelection)

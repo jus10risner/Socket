@@ -5,10 +5,23 @@
 //  Created by Justin Risner on 7/10/25.
 //
 
+import CoreData
 import SwiftUI
 import TipKit
 
 struct DashboardView: View {
+    private enum ExportRequest {
+        case pdf(PDFExportOptions)
+        case csv(CSVExportOptions)
+
+        var progressTitle: LocalizedStringKey {
+            switch self {
+            case .pdf: "Preparing PDF…"
+            case .csv: "Preparing CSV…"
+            }
+        }
+    }
+
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @StateObject var draftVehicle = DraftVehicle()
@@ -40,7 +53,9 @@ struct DashboardView: View {
     @State private var showingExportOptions = false
     @State private var showingExportError = false
     @State private var showingCSVExportOptions = false
-    @State private var pendingCSVOptions: CSVExportOptions?
+    @State private var pendingShareItem: ShareItem?
+    @State private var activeExport: ExportRequest?
+    @State private var showingExportProgress = false
 
     private let minimumColumnWidth: CGFloat = 325
     private let maximumGridWidth: CGFloat = 800
@@ -129,17 +144,15 @@ struct DashboardView: View {
             .sheet(item: $shareItem) { item in
                 ActivityView(activityItems: [item.url])
             }
-            .sheet(isPresented: $showingExportOptions) {
-                PDFExportOptionsView { options in
-                    exportPDF(options: options)
+            .sheet(isPresented: $showingExportOptions, onDismiss: sharePreparedExport) {
+                exportOptionsSheet {
+                    PDFExportOptionsView { export(.pdf($0)) }
                 }
-                .presentationBackground(Color(.systemBackground))
             }
-            .sheet(isPresented: $showingCSVExportOptions, onDismiss: exportPendingCSV) {
-                CSVExportOptionsView { options in
-                    pendingCSVOptions = options
+            .sheet(isPresented: $showingCSVExportOptions, onDismiss: sharePreparedExport) {
+                exportOptionsSheet {
+                    CSVExportOptionsView { export(.csv($0)) }
                 }
-                .presentationBackground(Color(.systemBackground))
             }
             .alert("Update Odometer", isPresented: $showingUpdateOdometer) {
                 TextField("\(vehicle.odometer)", text: $newOdometerValue)
@@ -178,11 +191,6 @@ struct DashboardView: View {
                 onConfirm: commitPendingOdometer,
                 onCancel: { pendingOdometer = nil }
             )
-            .alert("Couldn’t Export Records", isPresented: $showingExportError) {
-                Button("OK", role: .cancel) { }
-            } message: {
-                Text("The document couldn’t be created. Please try again.")
-            }
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text("Overview")
@@ -265,24 +273,90 @@ struct DashboardView: View {
         }
     }
     
-    private func exportPDF(options: PDFExportOptions) {
+    private func exportOptionsSheet<Options: View>(
+        @ViewBuilder content: () -> Options
+    ) -> some View {
+        content()
+            .disabled(activeExport != nil)
+            .overlay {
+                if showingExportProgress, let activeExport {
+                    ProgressView(activeExport.progressTitle)
+                        .multilineTextAlignment(.center)
+                        .padding()
+                        .background {
+                            RoundedRectangle(cornerRadius: 16)
+                                .fill(.regularMaterial)
+                                .strokeBorder(Color.primary.opacity(0.18), lineWidth: 1)
+                                .shadow(color: .black.opacity(0.22), radius: 10, y: 4)
+                        }
+                }
+            }
+            .task(id: activeExport != nil) {
+                guard activeExport != nil else { return }
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled, activeExport != nil else { return }
+                showingExportProgress = true
+            }
+            .interactiveDismissDisabled(activeExport != nil)
+            .alert("Couldn’t Export Records", isPresented: $showingExportError) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text("The document couldn’t be created. Please try again.")
+            }
+            .presentationBackground(Color(.systemBackground))
+    }
+
+    private func sharePreparedExport() {
+        shareItem = pendingShareItem
+        pendingShareItem = nil
+    }
+
+    private func export(_ request: ExportRequest) {
+        guard activeExport == nil else { return }
+        guard let coordinator = vehicle.managedObjectContext?.persistentStoreCoordinator,
+              !vehicle.objectID.isTemporaryID else {
+            showingExportError = true
+            return
+        }
+
+        let vehicleID = vehicle.objectID
+        let context = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
+        context.persistentStoreCoordinator = coordinator
+        activeExport = request
+
         Task {
-            if let exportURL = PDFExporter.export(vehicle: vehicle, options: options) {
-                shareItem = ShareItem(url: exportURL)
-            } else {
+            defer {
+                showingExportProgress = false
+                activeExport = nil
+            }
+
+            do {
+#if DEBUG
+                // Simulate a slow export to preview the progress indicator.
+                try await Task.sleep(for: .seconds(2))
+#endif
+                let url = try await context.perform { () -> URL? in
+                    guard let vehicle = try context.existingObject(with: vehicleID) as? Vehicle,
+                          !vehicle.isDeleted else { return nil }
+                    switch request {
+                    case .pdf(let options):
+                        return PDFExporter.export(vehicle: vehicle, options: options)
+                    case .csv(let options):
+                        return try CSVExporter.export(vehicle: vehicle, options: options)
+                    }
+                }
+                if let url {
+                    pendingShareItem = ShareItem(url: url)
+                    switch request {
+                    case .pdf: showingExportOptions = false
+                    case .csv: showingCSVExportOptions = false
+                    }
+                } else {
+                    showingExportError = true
+                }
+            } catch {
                 showingExportError = true
             }
-        }
-    }
-    
-    private func exportPendingCSV() {
-        guard let options = pendingCSVOptions else { return }
-        pendingCSVOptions = nil
-        do {
-            let url = try CSVExporter.export(vehicle: vehicle, options: options)
-            shareItem = ShareItem(url: url)
-        } catch {
-            showingExportError = true
         }
     }
 
@@ -303,6 +377,7 @@ struct DashboardView: View {
                 Text("CSV Spreadsheets")
             }
         }
+        .disabled(activeExport != nil)
         .accessibilityHint("Save or share records for this vehicle")
     }
 

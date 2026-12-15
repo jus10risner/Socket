@@ -36,7 +36,6 @@ struct PDFExportOptionsView: View {
                     Button("Export", systemImage: "checkmark") {
                         var selectedOptions = options
                         selectedOptions.paperSize = selectedPaperSize
-                        dismiss()
                         export(selectedOptions)
                     }
                     .labelStyle(.adaptive)
