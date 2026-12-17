@@ -40,8 +40,7 @@ struct MaintenanceCard: View {
             color: AppSection.maintenance.color,
             quickActionTitle: quickActionTitle,
             accessibilityValue: accessibilityValue,
-            accessibilityHint: accessibilityHint,
-            disableButton: vehicle.sortedServicesArray.count < 1
+            accessibilityHint: accessibilityHint
         ) {
             selectedSection = .maintenance
         } quickAction: {

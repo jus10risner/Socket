@@ -34,8 +34,8 @@ struct ServiceIndicatorView: View {
         .frame(width: diameter, height: diameter)
         .task(id: RemainingValueInputs(
             odometer: vehicle.odometer,
-            recordCount: service.serviceRecords?.count ?? 0,
-            latestRecord: service.sortedServiceRecordsArray.first
+            dateDue: service.dateDue,
+            odometerDue: service.odometerDue
         )) {
             loadRemainingValue()
         }
@@ -60,8 +60,8 @@ struct ServiceIndicatorView: View {
 
     private struct RemainingValueInputs: Equatable {
         let odometer: Int
-        let recordCount: Int
-        let latestRecord: ServiceRecord?
+        let dateDue: Date?
+        let odometerDue: Int?
     }
 }
 

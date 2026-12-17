@@ -8,6 +8,7 @@ import Testing
 @testable import SocketCD
 
 @Suite("Fuel Economy Chart Tests")
+@MainActor
 struct FuelEconomyChartTests {
     @Test func assigningLegacyUnitsPreservesValuesAndExistingVehicleUnits() throws {
         let controller = TestDataController()

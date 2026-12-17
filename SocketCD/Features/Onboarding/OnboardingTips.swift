@@ -20,27 +20,3 @@ struct DashboardTip: Tip {
         Image(systemName: "rectangle.3.group.fill")
     }
 }
-
-struct LogServiceTip: Tip {
-    var title: Text {
-        Text("Logging Maintenance")
-    }
-    
-    var message: Text? {
-        Text("""
-            Tap to set up a maintenance service.
-
-            After setup, use the **plus** button to create service logs.
-            """)
-        .accessibilityLabel("Set up a maintenance service.")
-    }
-    
-    var image: Image? {
-        Image(systemName: "hand.tap.fill")
-    }
-    
-    var options: [any Option] {
-        // Tip will only appear once before it is automatically invalidated.
-        MaxDisplayCount(1)
-    }
-}

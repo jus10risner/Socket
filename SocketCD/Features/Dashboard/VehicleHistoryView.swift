@@ -155,7 +155,10 @@ private enum VehicleHistoryData {
     private static func filteredRecords(for vehicle: Vehicle, selectedTypes: Set<VehicleHistoryRecordType>) -> [VehicleExportRecord] {
         vehicle.serviceAndRepairTimeline.filter { record in
             switch record.type {
-            case .serviceRecord, .serviceLog:
+            case .serviceLog(let log):
+                (selectedTypes.contains(.maintenance) && !log.sortedServicesArray.isEmpty)
+                    || (selectedTypes.contains(.repairs) && !log.sortedRepairs.isEmpty)
+            case .serviceRecord:
                 selectedTypes.contains(.maintenance)
             case .repair:
                 selectedTypes.contains(.repairs)
@@ -261,6 +264,18 @@ private enum VehicleHistoryEvent: Identifiable {
         let displayedDate = date.formatted(.dateTime.month(.abbreviated).day().year())
         let numericDate = date.formatted(date: .numeric, time: .omitted)
         let fullDate = date.formatted(.dateTime.month(.wide).day().year())
+        if case .record(let record) = self {
+            let extra: [String]
+            switch record.type {
+            case .serviceLog(let log):
+                extra = [log.note] + log.sortedRepairs.compactMap { $0.category?.name }
+            case .repair(let repair):
+                extra = [repair.note, repair.category?.name ?? ""]
+            case .serviceRecord(let item):
+                extra = [item.note]
+            }
+            if extra.contains(where: { $0.localizedStandardContains(query) }) { return true }
+        }
         return [title, displayedDate, numericDate, fullDate, odometer.formatted(), String(odometer)]
             .contains { $0.localizedStandardContains(query) }
     }
@@ -268,7 +283,9 @@ private enum VehicleHistoryEvent: Identifiable {
     var section: AppSection {
         switch self {
         case .record(let record):
-            if case .repair = record.type { .repairs } else { .maintenance }
+            if case .repair = record.type { .repairs }
+            else if case .serviceLog(let log) = record.type, log.sortedServicesArray.isEmpty { .repairs }
+            else { .maintenance }
         case .fillup:
             .fillups
         }
@@ -284,7 +301,9 @@ private struct VehicleHistoryEventRow: View {
         case .fillup:
             Image(systemName: "fuelpump.circle.fill")
         case .record(let record):
-            if case .repair = record.type {
+            if case .serviceLog(let log) = record.type, !log.sortedRepairs.isEmpty, !log.sortedServicesArray.isEmpty {
+                Image(systemName: "wrench.and.screwdriver.fill")
+            } else if event.section == .repairs {
                 Image("wrench.adjustable.circle.fill")
             } else {
                 Image("book.and.wrench.circle.fill")
@@ -336,12 +355,7 @@ private struct VehicleHistoryEventDestination: View {
                     unavailableRecordView
                 }
             case .serviceLog(let log):
-                if let serviceRecord = (log.records as? Set<ServiceRecord>)?.first,
-                   let service = serviceRecord.service {
-                    RecordDetailView(record: serviceRecord, vehicle: vehicle, service: service)
-                } else {
-                    unavailableRecordView
-                }
+                VisitDetailView(log: log, vehicle: vehicle)
             }
         }
     }

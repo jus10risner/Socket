@@ -42,7 +42,7 @@ struct CSVExporter {
         let kinds = options.selectedKinds
         guard !kinds.isEmpty else { throw CSVExportError.noRecordsSelected }
         return kinds.map {
-            CSVExportDocument(filename: $0.filename, contents: csv(vehicle: vehicle, kind: $0))
+            CSVExportDocument(filename: $0.filename, contents: csv(vehicle: vehicle, kind: $0, includesMaintenance: options.includeMaintenance))
         }
     }
 
@@ -102,7 +102,12 @@ struct CSVExporter {
         }
     }
 
-    static func csv(vehicle: Vehicle, kind: CSVRecordKind) -> String {
+    static func csv(vehicle: Vehicle, kind: CSVRecordKind, includesMaintenance: Bool = false) -> String {
+        let timeline = kind == .fillups ? [] : vehicle.serviceAndRepairTimeline
+        let linkVisits = timeline.contains { entry in
+            if case .serviceLog(let log) = entry.type { return !log.sortedRepairs.isEmpty }
+            return false
+        }
         var rows: [(date: Date, fields: [String])] = []
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -110,16 +115,27 @@ struct CSVExporter {
         formatter.dateFormat = "yyyy-MM-dd"
 
         if kind != .fillups {
-            for entry in vehicle.serviceAndRepairTimeline {
+            for entry in timeline {
                 let date = formatter.string(from: entry.date)
                 let odometer = entry.odometer.formatted()
-                let fields: [String]
+                var fields: [String]
+                var visitID = ""
                 switch entry.type {
                 case .serviceRecord(let record):
                     guard kind == .maintenance else { continue }
                     fields = [date, serviceNames(record.service.map { [$0.name] } ?? []), odometer, record.cost?.asCurrency() ?? "", record.note]
                 case .serviceLog(let log):
-                    guard kind == .maintenance else { continue }
+                    visitID = log.id?.uuidString ?? ""
+                    if kind == .repairs {
+                        for (index, repair) in log.sortedRepairs.enumerated() {
+                            let showCost = index == 0 && (!includesMaintenance || log.sortedServicesArray.isEmpty)
+                            let amount = showCost ? log.cost?.asCurrency() ?? "" : ""
+                            rows.append((entry.date, [date, odometer, repair.name, amount,
+                                                      repair.category?.name ?? "", log.note, visitID]))
+                        }
+                        continue
+                    }
+                    guard !log.sortedServicesArray.isEmpty else { continue }
                     let services = serviceNames(log.sortedServicesArray.map { $0.name })
                     fields = [date, services, odometer, log.cost?.asCurrency() ?? "", log.note]
                 case .repair(let repair):
@@ -129,6 +145,7 @@ struct CSVExporter {
                         repair.category?.name ?? "", repair.note
                     ]
                 }
+                if linkVisits { fields.append(visitID) }
                 rows.append((entry.date, fields))
             }
         } else {
@@ -147,7 +164,8 @@ struct CSVExporter {
             if $0.date != $1.date { return $0.date > $1.date }
             return $0.fields.lexicographicallyPrecedes($1.fields)
         }
-        return ([columns(vehicle: vehicle, kind: kind)] + rows.map(\.fields))
+        let header = columns(vehicle: vehicle, kind: kind) + (linkVisits ? ["Visit ID"] : [])
+        return ([header] + rows.map(\.fields))
             .map { $0.map(escape).joined(separator: ",") }
             .joined(separator: "\r\n") + "\r\n"
     }

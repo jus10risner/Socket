@@ -9,6 +9,7 @@ import CoreData
 import Testing
 @testable import SocketCD
 
+@MainActor
 struct RepairTests {
     @Test func `Empty store has no Repairs by default` () throws {
         // Given
@@ -121,7 +122,7 @@ struct RepairTests {
         #expect(sorted[0].timeStamp < sorted[1].timeStamp)
     }
 
-    @Test func `updateAndSave updates all fields and saves context` () throws {
+    @Test func `Saving a visit updates all fields and saves context` () throws {
         // Given
         let controller = TestDataController()
         let context = controller.container.viewContext
@@ -134,13 +135,13 @@ struct RepairTests {
         let repair = Repair(context: context)
         repair.vehicle = vehicle
         
-        let draft = DraftRepair()
+        let draft = DraftVisit(vehicle: vehicle, repair: repair)
         draft.date = Date(timeIntervalSince1970: 2222)
-        draft.name = "Engine Mounts"
+        draft.repairs[0].name = "Engine Mounts"
         let category = RepairCategory(context: context)
         category.id = UUID()
         category.name = "  Engine  "
-        draft.category = category
+        draft.repairs[0].category = category
         draft.odometer = 6000
         draft.cost = 200
         draft.note = "Both mounts replaced"
@@ -151,11 +152,11 @@ struct RepairTests {
         p2.timeStamp = Date(timeIntervalSince1970: 2)
         draft.photos = [p1, p2]
         
-        repair.updateAndSave(draftRepair: draft)
+        try VisitWriter.save(draft, for: vehicle, in: context)
         
         // Then
         #expect(repair.date == draft.date)
-        #expect(repair.name == draft.name)
+        #expect(repair.name == draft.repairs[0].name)
         #expect(repair.category == category)
         #expect(repair.category?.name == "Engine")
         #expect(repair.odometer == 6000)
@@ -166,7 +167,7 @@ struct RepairTests {
         #expect(vehicle.odometer == 6000)  // Vehicle odometer should be updated as well
     }
 
-    @Test func `updateAndSave does not lower vehicle odometer` () throws {
+    @Test func `Saving a visit does not lower vehicle odometer` () throws {
         // Given
         let controller = TestDataController()
         let context = controller.container.viewContext
@@ -180,15 +181,15 @@ struct RepairTests {
         repair.vehicle = vehicle
         
         // Create draft with lower odometer
-        let draft = DraftRepair()
+        let draft = DraftVisit(vehicle: vehicle, repair: repair)
         draft.date = Date.now
-        draft.name = "Window Regulator"
+        draft.repairs[0].name = "Window Regulator"
         draft.odometer = 9000 // less than vehicle's odometer
         draft.cost = 75
         draft.note = "Fixed stuck window"
         draft.photos = []
         
-        repair.updateAndSave(draftRepair: draft)
+        try VisitWriter.save(draft, for: vehicle, in: context)
         
         // Then
         #expect(vehicle.odometer == 10000) // Vehicle odometer should remain unchanged

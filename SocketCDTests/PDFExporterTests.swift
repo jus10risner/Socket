@@ -11,6 +11,7 @@ import UniformTypeIdentifiers
 @testable import SocketCD
 
 @Suite("PDF Exporter Tests", .serialized)
+@MainActor
 struct PDFExporterTests {
     @Test func `Exports the selected paper size`() throws {
         let controller = TestDataController()
@@ -125,7 +126,7 @@ struct PDFExporterTests {
 
         #expect(text.contains("41,500"))
         #expect(text.contains("41,750"))
-        #expect(PDFExporter.timelineEntries(for: vehicle).count == 2)
+        #expect(vehicle.serviceAndRepairTimeline.count == 2)
         #expect(text.contains(325.0.asCurrency()))
         #expect(text.contains(90.0.asCurrency()))
     }

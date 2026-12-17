@@ -1,221 +1,79 @@
-//
-//  AddEditRepairView.swift
-//  SocketCD
-//
-//  Created by Justin Risner on 3/14/24.
-//
-
 import CoreData
 import SwiftUI
 
 struct AddEditRepairView: View {
-    // MARK: - Environment
-    @Environment(\.dismiss) var dismiss
-    
-    // MARK: - State
-    @StateObject var draftRepair = DraftRepair()
-    @FocusState private var focusedField: Field?
-    @State private var didSetInitialFocus = false
-    @State private var showingDeleteAlert = false
-    @State private var odometerWarning: OdometerWarning?
-    @State private var showingCategorySelection = false
-    
-    // MARK: - Input
-    private let vehicle: Vehicle?
-    private let repair: Repair?
-    private let onDelete: (() -> Void)?
-    
-    // MARK: - Init
-    init(vehicle: Vehicle? = nil, repair: Repair? = nil, onDelete: (() -> Void)? = nil) {
-        self.vehicle = vehicle
-        self.repair = repair
-        self.onDelete = onDelete
-        
-        _draftRepair = StateObject(wrappedValue: DraftRepair(repair: repair))
-    }
-    
-    // MARK: - Body
+    var vehicle: Vehicle? = nil
+    var repair: Repair? = nil
+    var onDelete: (() -> Void)? = nil
+
     var body: some View {
-        NavigationStack {
-            Form {
-                FormHeaderView(symbolName: AppSection.repairs.symbol(filled: true), primaryText: repair != nil ? "Edit Repair" : "New Repair", accentColor: AppSection.repairs.color)
-                
-                Section {
-                    DatePicker("Date", selection: $draftRepair.date, displayedComponents: .date)
-                    
-                    LabeledInput(label: "Name") {
-                        TextField("Required", text: $draftRepair.name)
-                            .textInputAutocapitalization(.words)
-                            .focused($focusedField, equals: .name)
-                            .selectAllOnFocus()
-                    }
-                    
-                    LabeledInput(label: "Odometer") {
-                        NumericInput("Required", value: $draftRepair.odometer, focus: $focusedField, field: .odometer)
-                    }
-                    
-                    LabeledInput(label: "Cost") {
-                        NumericInput("Optional", value: $draftRepair.cost.zeroAsNil, focus: $focusedField, field: .cost)
-                    }
-                    
-                    Button(action: showCategorySelection) {
-                        LabeledContent("Category") {
-                            FormLinkLabel {
-                                Text(draftRepair.category?.name ?? "Optional")
-                                    .foregroundStyle(draftRepair.category == nil ? .tertiary : .primary)
-                            }
-                        }
-                    }
-                    .foregroundStyle(.primary)
-                    .accessibilityHint("Opens category selection")
-                }
-                
-                FormFooterView (
-                    note: $draftRepair.note,
-                    photos: $draftRepair.photos,
-                    documents: $draftRepair.documents,
-                    deleteButtonTitle: "Delete Repair",
-                    focusedField: $focusedField,
-                    noteField: .note,
-                    onDelete: onDelete != nil ? { showingDeleteAlert = true } : nil
-                )
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(isPresented: $showingCategorySelection, destination: {
-                RepairCategorySelectionView(selection: $draftRepair.category)
-            })
-            .keyboardToolbar(
-                isFocused: focusedField != nil,
-                canMovePrevious: focusedField != .name,
-                canMoveNext: focusedField != .note,
-                onPrevious: focusPreviousField,
-                onNext: focusNextField,
-                onDone: { focusedField = nil }
-            )
-            .task {
-                guard repair == nil, !didSetInitialFocus else { return }
-                didSetInitialFocus = true
+        if let owner = vehicle ?? repair?.vehicle {
+            AddEditRecordView(vehicle: owner, repair: repair, startingRepair: true, onDelete: onDelete)
+        }
+    }
+}
 
-                await Task.yield()
-                guard !Task.isCancelled else { return }
+struct RepairCategoryMenu: View {
+    @Environment(\.managedObjectContext) private var context
+    @Binding var selection: RepairCategory?
+    @FetchRequest(sortDescriptors: [NSSortDescriptor(keyPath: \RepairCategory.name_, ascending: true)],
+                  predicate: NSPredicate(format: "isArchived == NO"))
+    private var categories: FetchedResults<RepairCategory>
+    @State private var creating = false
+    @State private var managing = false
+    @State private var name = ""
+    @State private var errorMessage: String?
 
-                focusedField = .name
-            }
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(repair != nil ? "Done" : "Add", systemImage: "checkmark") {
-                        focusedField = nil
-                        saveRepair()
-                    }
-                    .labelStyle(.adaptive)
-                    .disabled(draftRepair.canBeSaved ? false : true)
-                }
-                
-                ToolbarItem(placement: .principal) {
-                    Text(repair != nil ? "Edit Repair" : "New Repair").opacity(0)
-                }
-                
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark", role: .cancel) {
-                        focusedField = nil
-                        dismiss()
-                    }
-                        .labelStyle(.adaptive)
-                        .adaptiveTint()
+    var body: some View {
+        Menu {
+            Picker("Category", selection: $selection) {
+                Text("None").tag(nil as RepairCategory?)
+                ForEach(RepairCategoryMaintenance.visibleCategories(from: Array(categories))) { category in
+                    Text(category.name).tag(Optional(category))
                 }
             }
-        }
-        .tint(AppSection.repairs.color)
-        .alert("Delete Repair", isPresented: $showingDeleteAlert) {
-            Button("Delete", role: .destructive) {
-                focusedField = nil
-                if let repair {
-                    DataController.shared.delete(repair)
-                }
-
-                dismiss()
-                onDelete?()
+            .pickerStyle(.inline)
+            Divider()
+            Button("New Category…", systemImage: "plus") {
+                name = ""
+                creating = true
             }
-            Button("Cancel", role: .cancel) { focusedField = nil }
-        } message: {
-            Text("Permanently delete this repair record? This cannot be undone.")
+            Button("Manage Categories…", systemImage: "list.bullet") { managing = true }
+        } label: {
+            HStack(spacing: 5) {
+                Text(selection?.name ?? String(localized: "Category"))
+                Image(systemName: "chevron.down").font(.caption2)
+            }
+            .font(.subheadline)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(.quaternary, in: Capsule())
         }
-        .odometerWarningAlert(
-            warning: $odometerWarning,
-            entered: draftRepair.odometer,
-            current: comparisonVehicle?.odometer,
-            distanceUnit: comparisonVehicle?.distanceUnit.abbreviated ?? AppSettingsStore.shared.distanceUnit.abbreviated,
-            onConfirm: performRepairSave
-        )
-        .tint(nil)
-    }
-    
-    private enum Field: Hashable {
-        case name, odometer, cost, note
-    }
-    
-    private func focusPreviousField() {
-        switch focusedField {
-        case .odometer:
-            focusedField = .name
-        case .cost:
-            focusedField = .odometer
-        case .note:
-            focusedField = .cost
-        default:
-            break
+        .buttonStyle(.borderless)
+        .accessibilityLabel("Repair category")
+        .accessibilityValue(selection?.name ?? String(localized: "None"))
+        .alert("New Category", isPresented: $creating) {
+            TextField("Category Name", text: $name).textInputAutocapitalization(.words)
+            Button("Add") {
+                do { selection = try RepairCategoryMaintenance.add(name, in: context) }
+                catch { errorMessage = error.localizedDescription }
+            }.disabled(name.isBlank)
+            Button("Cancel", role: .cancel) {}
         }
-    }
-    
-    private func focusNextField() {
-        switch focusedField {
-        case .name:
-            focusedField = .odometer
-        case .odometer:
-            focusedField = .cost
-        case .cost:
-            focusedField = .note
-        default:
-            break
+        .alert("Unable to Save", isPresented: .init(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
+            Button("OK") {}
+        } message: { Text(errorMessage ?? "") }
+        .sheet(isPresented: $managing) {
+            NavigationStack {
+                RepairCategorySelectionView(selection: $selection)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button("Done") { managing = false } }
+                    }
+            }
         }
-    }
-    
-    private var comparisonVehicle: Vehicle? {
-        vehicle ?? repair?.vehicle
-    }
-    
-    private func showCategorySelection() {
-        focusedField = nil
-        
-        // Allow keyboard dismissal to begin before pushing the Categories screen.
-        DispatchQueue.main.async {
-            showingCategorySelection = true
+        .onChange(of: categories.map(\.objectID)) {
+            if selection?.isArchived == true || selection?.isDeleted == true { selection = nil }
         }
-    }
-
-    private func saveRepair() {
-        if let entered = draftRepair.odometer, let comparisonVehicle,
-           let warning = OdometerValidator.warning(
-               entered: entered,
-               current: comparisonVehicle.odometer,
-               context: .historicalRecord
-           ) {
-            odometerWarning = warning
-            return
-        }
-
-        performRepairSave()
-    }
-
-    private func performRepairSave() {
-        if let repair {
-            repair.updateAndSave(draftRepair: draftRepair)
-        } else if let vehicle {
-            vehicle.addNewRepair(draftRepair: draftRepair)
-        }
-
-        dismiss()
     }
 }
 
@@ -332,22 +190,12 @@ private struct RepairCategorySelectionView: View {
     }
 
     private func addCategory() {
-        let name = normalized(newCategoryName)
-
-        withAnimation {
-            if let existingCategory = category(named: name) {
-                existingCategory.isArchived = false
-                selection = existingCategory
-            } else {
-                let category = RepairCategory(context: context)
-                category.id = UUID()
-                category.name = name
-                selection = category
-            }
-
-            save()
+        do {
+            selection = try RepairCategoryMaintenance.add(newCategoryName, in: context)
+            newCategoryName = ""
+        } catch {
+            print("Failed to create category: \(error.localizedDescription)")
         }
-        newCategoryName = ""
     }
 
     private func renameCategory() {
@@ -386,22 +234,6 @@ private struct RepairCategorySelectionView: View {
     private func isSelected(_ category: RepairCategory) -> Bool {
         guard let selection else { return false }
         return comparisonKey(for: selection.name) == comparisonKey(for: category.name)
-    }
-
-    private func category(named name: String, excluding excludedCategory: RepairCategory? = nil) -> RepairCategory? {
-        let request = RepairCategory.fetchRequest()
-        guard let allCategories = try? context.fetch(request) else { return nil }
-
-        return allCategories
-            .filter { category in
-                category.objectID != excludedCategory?.objectID
-                    && comparisonKey(for: category.name) == comparisonKey(for: name)
-            }
-            .sorted {
-                if $0.isArchived != $1.isArchived { return !$0.isArchived }
-                return ($0.id?.uuidString ?? "") < ($1.id?.uuidString ?? "")
-            }
-            .first
     }
 
     private func comparisonKey(for category: String) -> String {

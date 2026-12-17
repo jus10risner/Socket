@@ -35,7 +35,7 @@ struct VehicleExportRecord: Identifiable {
         case .serviceRecord(let record):
             return record.service?.name ?? ""
         case .serviceLog(let log):
-            return log.sortedServicesArray.map { $0.name }.joined(separator: ", ")
+            return log.workDescription
         case .repair(let repair):
             return repair.name
         }

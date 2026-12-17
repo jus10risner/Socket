@@ -55,6 +55,7 @@
         <relationship name="documents" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="AttachedDocument" inverseName="repair" inverseEntity="AttachedDocument"/>
         <relationship name="photos" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="Photo" inverseName="repair" inverseEntity="Photo"/>
         <relationship name="vehicle" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Vehicle" inverseName="repairs" inverseEntity="Vehicle"/>
+        <relationship name="serviceLog" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="ServiceLog" inverseName="repairs" inverseEntity="ServiceLog"/>
     </entity>
     <entity name="RepairCategory" representedClassName="RepairCategory" syncable="YES" codeGenerationType="class">
         <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
@@ -85,8 +86,10 @@
         <attribute name="note_" optional="YES" attributeType="String"/>
         <attribute name="odometer_" optional="YES" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
         <relationship name="documents" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="AttachedDocument" inverseName="serviceLog" inverseEntity="AttachedDocument"/>
-        <relationship name="photos" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Photo" inverseName="serviceLog" inverseEntity="Photo"/>
+        <relationship name="photos" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="Photo" inverseName="serviceLog" inverseEntity="Photo"/>
         <relationship name="records" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="ServiceRecord" inverseName="serviceLog" inverseEntity="ServiceRecord"/>
+        <relationship name="vehicle" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Vehicle" inverseName="serviceLogs" inverseEntity="Vehicle"/>
+        <relationship name="repairs" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Repair" inverseName="serviceLog" inverseEntity="Repair"/>
     </entity>
     <entity name="ServiceRecord" representedClassName="ServiceRecord" syncable="YES" codeGenerationType="class">
         <attribute name="cost_" optional="YES" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
@@ -114,5 +117,6 @@
         <relationship name="photo" optional="YES" maxCount="1" deletionRule="Cascade" destinationEntity="Photo" inverseName="vehicle" inverseEntity="Photo"/>
         <relationship name="repairs" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="Repair" inverseName="vehicle" inverseEntity="Repair"/>
         <relationship name="services" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="Service" inverseName="vehicle" inverseEntity="Service"/>
+        <relationship name="serviceLogs" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="ServiceLog" inverseName="vehicle" inverseEntity="ServiceLog"/>
     </entity>
 </model>

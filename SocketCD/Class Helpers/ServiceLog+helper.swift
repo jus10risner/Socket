@@ -5,7 +5,7 @@
 //  Created by Justin Risner on 9/8/25.
 //
 
-import Foundation
+import CoreData
 
 extension ServiceLog {
     
@@ -48,70 +48,193 @@ extension ServiceLog {
         return recordsSet.compactMap { $0.service }.sorted { $0.name < $1.name }
     }
     
-    // MARK: - CRUD Methods
-    
-    func updateAndSave(draftServiceLog: DraftServiceLog, allServices: [Service]) {
-        let context = DataController.shared.container.viewContext
+    var sortedRepairs: [Repair] {
+        (repairs as? Set<Repair> ?? []).sorted { $0.name < $1.name }
+    }
 
-        // Update the log
-        self.date = draftServiceLog.date
-        self.odometer = draftServiceLog.odometer ?? 0
-        self.cost = draftServiceLog.cost
-        self.note = draftServiceLog.note
-        self.photos = NSSet(array: draftServiceLog.photos)
-        self.documents = NSSet(array: draftServiceLog.documents)
+    var itemCount: Int { (records?.count ?? 0) + (repairs?.count ?? 0) }
 
-        let existingRecords = (records as? Set<ServiceRecord>) ?? []
+    var workDescription: String {
+        (sortedServicesArray.map(\.name) + sortedRepairs.map(\.name)).joined(separator: ", ")
+    }
+}
 
-        // Sync records with selected services
-        var existingByService: [Service: ServiceRecord] = [:]
-        for record in existingRecords {
-            if let svc = record.service {
-                existingByService[svc] = record
+@MainActor
+enum VisitWriter {
+    static func setup(_ schedules: [DraftService], for vehicle: Vehicle, startingOn start: Date = .now) throws {
+        guard let context = vehicle.managedObjectContext, !schedules.isEmpty,
+              schedules.allSatisfy({ ($0.isNew || $0.source?.vehicle == vehicle)
+                  && $0.canStart(date: start, odometer: vehicle.odometer) }) else {
+            throw CocoaError(.validationMissingMandatoryProperty)
+        }
+        try context.saveVisitChanges {
+            for draft in schedules {
+                let service = schedule(draft, for: vehicle, in: context)
+                let log = ServiceLog(context: context)
+                log.id = UUID()
+                log.vehicle = vehicle
+                log.isBaseline = true
+                log.date = start
+                log.odometer = vehicle.odometer
+                addRecord(service, to: log, in: context)
+
+                // Only the baseline log holds explicit targets. Its record keeps the original start.
+                if service.timeInterval > 0, let date = draft.firstDate { log.date = date }
+                if service.distanceInterval > 0, let reading = draft.firstOdometer { log.odometer = reading }
             }
         }
+    }
 
-        // Update existing or add new
-        let selectedServices = draftServiceLog.selectedServiceIDs.compactMap { id in
-            allServices.first(where: { $0.id == id })
+    static func save(_ draft: DraftVisit, for vehicle: Vehicle, in context: NSManagedObjectContext) throws {
+        guard vehicle.managedObjectContext === context, draft.canBeSaved,
+              draft.selected.allSatisfy({ $0.isNew || $0.source?.vehicle == vehicle }) else {
+            throw CocoaError(.validationMissingMandatoryProperty)
         }
-        
-        for service in selectedServices {
-            if let record = existingByService[service] {
-                record.date = draftServiceLog.date
-                record.odometer = draftServiceLog.odometer ?? 0
-            } else {
-                let newRecord = ServiceRecord(context: context)
-                newRecord.id = UUID()
-                newRecord.service = service
-                newRecord.serviceLog = self
-                newRecord.date = draftServiceLog.date
-                newRecord.odometer = draftServiceLog.odometer ?? 0
-            }
+        guard draft.record?.service?.vehicle == nil || draft.record?.service?.vehicle == vehicle,
+              draft.repair == nil || draft.repair?.vehicle == vehicle,
+              draft.repairs.allSatisfy({ item in
+                  (item.source == nil || item.source?.vehicle == vehicle) &&
+                  (item.category == nil || item.category?.managedObjectContext === context)
+              }) else { throw CocoaError(.validationRelationshipDeniedDelete) }
+        try context.saveVisitChanges {
+            let services = draft.selected.map { schedule($0, for: vehicle, in: context) }
+            writeVisit(draft, vehicle: vehicle, services: services, context: context)
         }
+    }
 
-        // Remove deselected
-        for (service, record) in existingByService {
-            if !selectedServices.contains(service) {
+    private static func schedule(_ draft: DraftService, for vehicle: Vehicle, in context: NSManagedObjectContext) -> Service {
+        let service = draft.source ?? Service(context: context)
+        if service.id == nil { service.id = draft.id }
+        if draft.isNew {
+            service.vehicle = vehicle
+            service.name = draft.name
+            service.note = draft.note
+            service.distanceBasedNotificationIdentifier = UUID().uuidString
+            service.timeBasedNotificationIdentifier = UUID().uuidString
+        }
+        service.applyIntervals(draft)
+        return service
+    }
+
+    private static func addRecord(_ service: Service, to log: ServiceLog, in context: NSManagedObjectContext) {
+        let record = ServiceRecord(context: context)
+        record.id = UUID()
+        record.service = service
+        record.serviceLog = log
+        record.date = log.date
+        record.odometer = log.odometer
+    }
+
+    private static func transferAttachments(from photos: [Photo], documents: [AttachedDocument], to log: ServiceLog) {
+        log.photos = NSSet(array: photos)
+        log.documents = NSSet(array: documents)
+    }
+
+    private static func writeVisit(_ draft: DraftVisit, vehicle: Vehicle, services: [Service],
+                                   context: NSManagedObjectContext) {
+        let log = draft.record?.serviceLog ?? draft.repair?.serviceLog ?? ServiceLog(context: context)
+        if log.id == nil { log.id = UUID() }
+        log.vehicle = vehicle
+        log.date = draft.date
+        log.odometer = draft.odometer ?? 0
+        log.cost = draft.cost
+        log.note = draft.note
+
+        // Transfer legacy ownership before deleting or unlinking any work item.
+        if let record = draft.record, record.serviceLog == nil {
+            transferAttachments(from: record.sortedPhotosArray, documents: record.sortedDocumentsArray, to: log)
+            record.photos = nil
+            record.documents = nil
+            record.serviceLog = log
+        }
+        if let repair = draft.repair, repair.serviceLog == nil {
+            transferAttachments(from: repair.sortedPhotosArray, documents: repair.sortedDocumentsArray, to: log)
+            repair.photos = nil
+            repair.documents = nil
+            repair.serviceLog = log
+        }
+        for photo in log.sortedPhotosArray where !draft.photos.contains(photo) { context.delete(photo) }
+        for document in log.sortedDocumentsArray where !draft.documents.contains(document) { context.delete(document) }
+        log.photos = NSSet(array: draft.photos)
+        log.documents = NSSet(array: draft.documents)
+
+        let records = log.records as? Set<ServiceRecord> ?? []
+        for record in records {
+            guard let service = record.service, services.contains(service) else {
                 context.delete(record)
+                continue
+            }
+            if record.id == nil { record.id = UUID() }
+            record.date = log.date
+            record.odometer = log.odometer
+        }
+        for service in services {
+            for baseline in service.sortedServiceRecordsArray where baseline.serviceLog?.isBaseline == true {
+                if let parent = baseline.serviceLog { context.delete(parent) }
+                context.delete(baseline)
+            }
+            if !records.contains(where: { $0.service == service }) {
+                addRecord(service, to: log, in: context)
             }
         }
 
-        // Update vehicle odometer if needed
-        for service in selectedServices {
-            if let vehicle = service.vehicle,
-               let draftOdometer = draftServiceLog.odometer,
-               draftOdometer > vehicle.odometer {
-                vehicle.odometer = draftOdometer
-            }
+        let existing = log.sortedRepairs
+        for repair in existing where !draft.repairs.contains(where: { $0.source == repair }) {
+            context.delete(repair)
         }
-
-        if draftServiceLog.odometer != nil {
-            for vehicle in Set(selectedServices.compactMap(\.vehicle)) {
-                vehicle.recordOdometerActivity()
-            }
+        for item in draft.repairs {
+            let repair = item.source ?? Repair(context: context)
+            repair.id = item.id
+            repair.vehicle = vehicle
+            repair.serviceLog = log
+            repair.name = item.name
+            repair.category = item.category?.isArchived == true ? nil : item.category
+            // Preserve the repair list's Core Data sort key.
+            repair.date = log.date
+            repair.odometer = log.odometer
         }
+        if log.odometer > vehicle.odometer { vehicle.odometer = log.odometer }
+        vehicle.recordOdometerActivity()
+    }
+}
 
-        try? context.save()
+extension NSManagedObjectContext {
+    @MainActor fileprivate func saveVisitChanges(_ changes: () -> Void) throws {
+        // Keep pending attachments and unrelated view-context edits intact on failure.
+        processPendingChanges()
+        let previous = undoManager
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        undoManager = undo
+        defer { undoManager = previous }
+        undo.beginUndoGrouping()
+        changes()
+        processPendingChanges()
+        undo.endUndoGrouping()
+        do {
+            try save()
+        } catch {
+            undo.undo()
+            throw error
+        }
+    }
+
+    func deleteWithVisitCleanup(_ object: NSManagedObject) {
+        var logs = Set<ServiceLog>()
+        if let record = object as? ServiceRecord, let log = record.serviceLog { logs.insert(log) }
+        if let repair = object as? Repair, let log = repair.serviceLog { logs.insert(log) }
+        if let service = object as? Service {
+            logs.formUnion(service.sortedServiceRecordsArray.compactMap(\.serviceLog))
+        }
+        if let vehicle = object as? Vehicle {
+            logs.formUnion(vehicle.sortedServicesArray.flatMap(\.sortedServiceRecordsArray).compactMap(\.serviceLog))
+        }
+        if let log = object as? ServiceLog {
+            (log.records as? Set<ServiceRecord> ?? []).forEach(delete)
+            log.sortedRepairs.forEach(delete)
+        }
+        delete(object)
+        processPendingChanges()
+        for log in logs where !log.isDeleted && log.itemCount == 0 { delete(log) }
     }
 }

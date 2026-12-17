@@ -21,6 +21,17 @@ enum RepairCategoryMaintenance {
         }
     }
 
+    static func add(_ name: String, in context: NSManagedObjectContext) throws -> RepairCategory {
+        let key = comparisonKey(for: name)
+        let matches = try context.fetch(RepairCategory.fetchRequest()).filter { comparisonKey(for: $0.name) == key }
+        let category = visibleCategories(from: matches).first ?? matches.first ?? RepairCategory(context: context)
+        if category.id == nil { category.id = UUID() }
+        if category.name.isEmpty { category.name = name }
+        category.isArchived = false
+        try context.save()
+        return category
+    }
+
     static func rename(_ category: RepairCategory, to name: String, in context: NSManagedObjectContext) throws -> RepairCategory {
         let key = comparisonKey(for: category.name)
         let categories = try context.fetch(RepairCategory.fetchRequest())

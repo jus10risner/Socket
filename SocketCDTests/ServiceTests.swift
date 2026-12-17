@@ -10,6 +10,7 @@ import Testing
 @testable import SocketCD
 
 @Suite("Service Tests")
+@MainActor
 struct ServiceTests {
     
     // MARK: - Service Status Coverage
@@ -267,12 +268,12 @@ struct ServiceTests {
             
             // When
             let service = Service(context: context)
-            let draft = DraftService()
+            var draft = DraftService()
             draft.name = "Brake Flush"
-            draft.distanceInterval = 20000
-            draft.timeInterval = 2
-            draft.monthsInterval = false
-            draft.serviceNote = "Flush every 2 years"
+            draft.distance = 20000
+            draft.time = 2
+            draft.months = false
+            draft.note = "Flush every 2 years"
             
             service.updateAndSave(draftService: draft)
             

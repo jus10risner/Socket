@@ -291,7 +291,15 @@ final class NotificationManager {
         }
         let cycleID = Self.maintenanceCycleID(for: latestRecord)
 
-        let existingEntry = maintenanceLedger.entry(for: serviceID)
+        var existingEntry = maintenanceLedger.entry(for: serviceID)
+        // Upgrade record-only ledger keys without replaying already delivered reminders.
+        if let old = existingEntry, old.cycleID == Self.recordID(latestRecord) {
+            let upgraded = MaintenanceNotificationLedger.Entry(
+                cycleID: cycleID, threshold: old.threshold, scheduledFor: old.scheduledFor
+            )
+            maintenanceLedger.set(upgraded, for: serviceID)
+            existingEntry = upgraded
+        }
         let entry = existingEntry?.cycleID == cycleID ? existingEntry : nil
         if existingEntry != nil, entry == nil {
             maintenanceLedger.removeEntry(for: serviceID)
@@ -490,8 +498,16 @@ final class NotificationManager {
         return nil
     }
 
-    static func maintenanceCycleID(for record: ServiceRecord) -> String {
+    private static func recordID(_ record: ServiceRecord) -> String {
         record.id?.uuidString ?? record.objectID.uriRepresentation().absoluteString
+    }
+
+    static func maintenanceCycleID(for record: ServiceRecord) -> String {
+        let id = recordID(record)
+        guard let service = record.service else { return id }
+        // A changed target starts a new reminder cycle even if the record is unchanged.
+        let date = service.dateDue?.timeIntervalSinceReferenceDate ?? 0
+        return "\(id).\(date).\(service.odometerDue ?? 0)"
     }
 
     private static func deliveryDate(on date: Date, calendar: Calendar) -> Date? {

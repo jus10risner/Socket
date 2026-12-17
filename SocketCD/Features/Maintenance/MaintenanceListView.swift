@@ -24,7 +24,6 @@ struct MaintenanceListView: View {
         )
     }
     
-    @State private var showingAddService = false
     @State private var showingLogService = false
     
     var body: some View {
@@ -43,10 +42,10 @@ struct MaintenanceListView: View {
                 ContentUnavailableView {
                     Label("No Services", systemImage: AppSection.maintenance.symbol())
                 } description: {
-                    Text("Start by setting up a routine maintenance service, then add a log each time it is completed.")
+                    Text("Log completed work or set up services for later.")
                 } actions: {
-                    Button("Set Up Service") {
-                        showingAddService = true
+                    Button("Log Service") {
+                        showingLogService = true
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.regular)
@@ -54,25 +53,10 @@ struct MaintenanceListView: View {
                 }
             }
         }
-        .sheet(isPresented: $showingAddService) {
-            AddEditServiceView(vehicle: vehicle)
-        }
         .sheet(isPresented: $showingLogService, content: {
             AddEditRecordView(vehicle: vehicle)
         })
         .toolbar {
-            ToolbarItem {
-                Button {
-                    showingAddService = true
-                } label: {
-                    Label("Set up New Service", image: "checklist.unchecked.square.badge.plus")
-                }
-                .tint(Color.primary)
-                .buttonStyle(.plain)
-                .popoverTip(LogServiceTip())
-                .tipImageSize(.init(width: 44, height: 44))
-            }
-            
             AdaptiveToolbarButton {
                 Button("Log Service", systemImage: "plus") {
                     showingLogService = true
@@ -80,7 +64,7 @@ struct MaintenanceListView: View {
                 .tint(AppSection.maintenance.color)
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.circle)
-                .disabled(services.isEmpty)
+
             }
         }
     }

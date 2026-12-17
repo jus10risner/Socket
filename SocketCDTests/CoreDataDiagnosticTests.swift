@@ -10,6 +10,7 @@ import Testing
 @testable import SocketCD
 
 @Suite("Core Data diagnostics")
+@MainActor
 struct CoreDataDiagnosticsTests {
     @Test func `Model/Entity availability` () throws {
         // Given

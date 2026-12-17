@@ -137,7 +137,7 @@ final class DataController: ObservableObject {
     func delete(_ object: NSManagedObject) {
         let context = container.viewContext
         
-        context.delete(object)
+        context.deleteWithVisitCleanup(object)
         do {
             try context.save()
         } catch {

@@ -40,18 +40,6 @@ struct PDFExportOptions {
 }
 
 struct PDFExporter {
-    // Group by both values, while preserving each log's shared cost and attachments.
-    struct TimelineEntry {
-        let date: Date
-        let odometer: Int
-        var items: [VehicleExportRecord]
-    }
-
-    private struct TimelineKey: Hashable {
-        let date: Date
-        let odometer: Int
-    }
-
     private struct Appendix {
         let key: String
         let record: VehicleExportRecord
@@ -65,23 +53,6 @@ struct PDFExporter {
     private static let photoSpacing: CGFloat = 10
     private static let charcoal = UIColor(white: 0.18, alpha: 1)
     private static let muted = UIColor(white: 0.52, alpha: 1)
-
-    static func timelineEntries(for vehicle: Vehicle) -> [TimelineEntry] {
-        var entries: [TimelineEntry] = []
-        var indices: [TimelineKey: Int] = [:]
-        for record in vehicle.groupedServiceAndRepairTimeline.flatMap(\.entries) {
-            let key = TimelineKey(date: Calendar.current.startOfDay(for: record.date), odometer: record.odometer)
-            if let index = indices[key] {
-                entries[index].items.append(record)
-            } else {
-                indices[key] = entries.count
-                entries.append(TimelineEntry(date: key.date, odometer: key.odometer, items: [record]))
-            }
-        }
-        return entries.sorted {
-            $0.date == $1.date ? $0.odometer > $1.odometer : $0.date > $1.date
-        }
-    }
 
     static func appendixKey(for index: Int) -> String {
         var value = index + 1
@@ -97,7 +68,7 @@ struct PDFExporter {
 
     static func export(vehicle: Vehicle, options: PDFExportOptions) -> URL? {
         let pageRect = CGRect(origin: .zero, size: options.paperSize.size)
-        let records = timelineEntries(for: vehicle).flatMap(\.items)
+        let records = vehicle.serviceAndRepairTimeline
         var appendices: [Appendix] = []
         let items = records.map { record in
             let attachments = options.includePDFDocuments ? documents(for: record).filter(\.isPDF) : []
@@ -431,8 +402,12 @@ struct PDFExporter {
                 serviceRecord.sortedPhotosArray
             )
         case .serviceLog(let serviceLog):
+            let services = serviceLog.sortedServicesArray.map(\.name).formatted(.list(type: .and))
+            let repairs = serviceLog.sortedRepairs.map(\.name).formatted(.list(type: .and))
+            let title = services.isEmpty || repairs.isEmpty ? services + repairs :
+                String(localized: "Services: \(services)\nRepairs: \(repairs)")
             return (
-                serviceLog.sortedServicesArray.map(\.name).formatted(.list(type: .and)),
+                title,
                 serviceLog.note.trimmingCharacters(in: .whitespacesAndNewlines),
                 serviceLog.cost,
                 serviceLog.sortedPhotosArray

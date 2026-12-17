@@ -14,7 +14,7 @@ extension Repair {
 
     
     var date: Date {
-        get { date_ ?? Date() }
+        get { serviceLog?.date ?? date_ ?? Date() }
         set { date_ = newValue }
     }
     
@@ -24,21 +24,22 @@ extension Repair {
     }
 
     var odometer: Int {
-        get { Int(odometer_) }
+        get { serviceLog?.odometer ?? Int(odometer_) }
         set { odometer_ = Int64(newValue) }
     }
 
     var cost: Double? {
-        get { cost_ }
+        get { serviceLog?.cost ?? cost_ }
         set { cost_ = newValue ?? 0 }
     }
     
     var note: String {
-        get { note_ ?? "" }
+        get { serviceLog?.note ?? note_ ?? "" }
         set { note_ = newValue }
     }
     
     var sortedPhotosArray: [Photo] {
+        if let serviceLog { return serviceLog.sortedPhotosArray }
         let set = photos as? Set<Photo> ?? []
         
         return set.sorted {
@@ -47,33 +48,11 @@ extension Repair {
     }
 
     var sortedDocumentsArray: [AttachedDocument] {
+        if let serviceLog { return serviceLog.sortedDocumentsArray }
         let set = documents as? Set<AttachedDocument> ?? []
         return set.sorted { $0.timeStamp < $1.timeStamp }
     }
     
-    // MARK: - CRUD Methods
-    
-    func updateAndSave(draftRepair: DraftRepair) {
-        let context = DataController.shared.container.viewContext
-        
-        self.date = draftRepair.date
-        self.name = draftRepair.name
-        self.category = draftRepair.category
-        self.odometer = draftRepair.odometer ?? 0
-        self.cost = draftRepair.cost
-        self.note = draftRepair.note
-        self.photos = NSSet(array: draftRepair.photos)
-        self.documents = NSSet(array: draftRepair.documents)
-        
-        if let vehicle = self.vehicle, let draftOdometer = draftRepair.odometer, draftOdometer > vehicle.odometer {
-            vehicle.odometer = draftOdometer
-        }
-        if draftRepair.odometer != nil {
-            vehicle?.recordOdometerActivity()
-        }
-        
-        try? context.save()
-    }
 }
 
 extension RepairCategory {

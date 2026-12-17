@@ -13,7 +13,6 @@ struct DashboardCard<Visual: View, Detail: View>: View {
     let quickActionTitle: String
     let accessibilityValue: String
     let accessibilityHint: String
-    var disableButton: Bool? = nil
     let action: () -> Void
     let quickAction: () -> Void
     @ViewBuilder let visual: Visual
@@ -46,7 +45,6 @@ struct DashboardCard<Visual: View, Detail: View>: View {
                 tapTargetSize: quickActionSize
             ))
             .dynamicTypeSize(.medium)
-            .disabled(disableButton ?? false)
             .padding()
         }
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle.adaptive)

@@ -14,25 +14,17 @@ struct RepairDetailView: View {
     @State private var showingEditRepair = false
     
     var body: some View {
-        List {
-            Section {
-                LabeledContent("Date", value: repair.date.formatted(date: .numeric, time: .omitted))
+        if let log = repair.serviceLog, let vehicle = repair.vehicle {
+            VisitDetailView(log: log, vehicle: vehicle, repair: repair)
+        } else {
+            legacyDetail
+        }
+    }
 
-                LabeledContent("Name", value: repair.name)
-                
-                LabeledContent("Odometer") {
-                    Text("\(repair.odometer.formatted()) \(repair.distanceUnit.abbreviated)")
-                }
-                
-                if let cost = repair.cost, cost != 0 {
-                    LabeledContent("Cost", value: cost.asCurrency())
-                }
-                
-                if let category = repair.category, !category.name.isEmpty {
-                    LabeledContent("Category", value: category.name)
-                }
-            }
-            
+    private var legacyDetail: some View {
+        List {
+            VisitSummary(date: repair.date, odometer: repair.odometer, unit: repair.distanceUnit,
+                         cost: repair.cost, repair: repair)
             FormFooterView(
                 note: repair.note,
                 photos: repair.sortedPhotosArray,

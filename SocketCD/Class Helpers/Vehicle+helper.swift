@@ -127,7 +127,7 @@ extension Vehicle {
                 .compactMap { $0.serviceLog }
         )
 
-        for log in logsSet {
+        for log in logsSet.union(sortedRepairsArray.compactMap(\.serviceLog)) where !log.isBaseline {
             entries.append(
                 VehicleExportRecord(
                     date: Calendar.current.startOfDay(for: log.date),
@@ -154,7 +154,7 @@ extension Vehicle {
 
         // Add Repairs
         let repairsSet = repairs as? Set<Repair> ?? []
-        for repair in repairsSet {
+        for repair in repairsSet where repair.serviceLog == nil {
             entries.append(
                 VehicleExportRecord(
                     date: Calendar.current.startOfDay(for: repair.date),
@@ -173,28 +173,6 @@ extension Vehicle {
             }
         }
     }
-    
-    // Groups all service records and repairs by date (most recent first) and sorts alphabetically by service/repair name
-    var groupedServiceAndRepairTimeline: [(date: Date, entries: [VehicleExportRecord])] {
-        let allEntries = serviceAndRepairTimeline
-
-        let grouped = Dictionary(grouping: allEntries) { entry in
-            Calendar.current.startOfDay(for: entry.date)
-        }
-
-        var result: [(date: Date, entries: [VehicleExportRecord])] = []
-
-        for (date, entries) in grouped {
-            let sortedEntries = entries.sorted { a, b in
-                a.displayName < b.displayName
-            }
-            result.append((date: date, entries: sortedEntries))
-        }
-
-        return result.sorted { $0.date > $1.date }
-    }
-    
-    
     
     // MARK: - CRUD Methods
     
@@ -258,19 +236,25 @@ extension Vehicle {
             for fillup in fillups as? Set<Fillup> ?? [] {
                 fillup.odometer_ = convertDistance(fillup.odometer_)
             }
+            var convertedLogs = Set<NSManagedObjectID>()
             for repair in repairs as? Set<Repair> ?? [] {
                 repair.odometer_ = convertDistance(repair.odometer_)
+                if let log = repair.serviceLog, convertedLogs.insert(log.objectID).inserted {
+                    log.odometer_ = convertDistance(log.odometer_)
+                }
             }
-            var convertedLogs = Set<NSManagedObjectID>()
             for service in services as? Set<Service> ?? [] {
                 service.distanceInterval_ = convertDistance(service.distanceInterval_)
                 if service.lastScheduledNotificationOdometer_ != 0 {
                     service.lastScheduledNotificationOdometer_ = convertDistance(service.lastScheduledNotificationOdometer_)
                 }
                 for record in service.serviceRecords as? Set<ServiceRecord> ?? [] {
-                    record.odometer_ = convertDistance(record.odometer_)
+                    let oldReading = record.odometer_
+                    record.odometer_ = convertDistance(oldReading)
                     if let log = record.serviceLog, convertedLogs.insert(log.objectID).inserted {
-                        log.odometer_ = convertDistance(log.odometer_)
+                        let manual = log.isBaseline && log.odometer_ > oldReading
+                        let converted = convertDistance(log.odometer_)
+                        log.odometer_ = manual ? max(converted, record.odometer_ + 1) : converted
                     }
                 }
             }
@@ -284,73 +268,6 @@ extension Vehicle {
                 fillup.pricePerUnit_ = MeasurementConverter.pricePerDisplayedUnit(fromPricePerLiter: pricePerLiter, unit: targetVolume)
             }
         }
-    }
-    
-    func addNewService(draftService: DraftService, initialRecord draftServiceLog: DraftServiceLog?, isBaseLine: Bool) {
-        let context = DataController.shared.container.viewContext
-        
-        // Create Service
-        let newService = Service(context: context)
-        newService.vehicle = self
-        newService.id = UUID()
-        newService.name = draftService.name
-        newService.distanceInterval = draftService.distanceInterval ?? 0
-        newService.timeInterval = draftService.timeInterval ?? 0
-        newService.monthsInterval = draftService.monthsInterval
-        newService.note = draftService.serviceNote
-        newService.distanceBasedNotificationIdentifier = UUID().uuidString
-        newService.timeBasedNotificationIdentifier = UUID().uuidString
-        
-        guard let draftServiceLog else {
-            try? context.save()
-            return
-        }
-
-        // Add Service Record to Service
-        let serviceRecord = ServiceRecord(context: context)
-        serviceRecord.service = newService
-        serviceRecord.id = UUID()
-        serviceRecord.date = draftServiceLog.date
-        serviceRecord.odometer = draftServiceLog.odometer ?? self.odometer
-        serviceRecord.cost = draftServiceLog.cost ?? 0.0
-        
-        // Add a baseline service log, if the user does not add their own service record (allows service alerts to work even for new vehicles where service has not yet been performed)
-        if isBaseLine {
-            let baselineLog = ServiceLog(context: context)
-            baselineLog.id = UUID()
-            baselineLog.date = draftServiceLog.date
-            serviceRecord.serviceLog = baselineLog
-            let displayedOdometer = draftServiceLog.odometer ?? self.odometer
-            baselineLog.odometer = displayedOdometer
-            baselineLog.isBaseline = true
-        }
-        
-        try? context.save()
-    }
-    
-    func addNewRepair(draftRepair: DraftRepair) {
-        let context = DataController.shared.container.viewContext
-        let newRepair = Repair(context: context)
-        newRepair.vehicle = self
-        newRepair.id = UUID()
-        newRepair.date = draftRepair.date
-        newRepair.name = draftRepair.name
-        newRepair.category = draftRepair.category
-        newRepair.odometer = draftRepair.odometer ?? 0
-        newRepair.cost = draftRepair.cost
-        newRepair.note = draftRepair.note
-        newRepair.photos = NSSet(array: draftRepair.photos)
-        newRepair.documents = NSSet(array: draftRepair.documents)
-        if draftRepair.odometer != nil {
-            recordOdometerActivity()
-        }
-        
-        if let odometer = draftRepair.odometer, odometer > self.odometer {
-            self.odometer = odometer
-//            self.updateAllServiceNotifications()
-        }
-        
-        try? context.save()
     }
     
     func addNewFillup(draftFillup: DraftFillup) {

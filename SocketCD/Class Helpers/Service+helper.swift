@@ -99,35 +99,24 @@ extension Service {
     // MARK: - Computed Properties
     
     // Date next service is due (if a date interval is given)
+    // Legacy baselines duplicate the starting values. Only a strictly later baseline
+    // value represents a manual first target. Completed visits always use recurrence.
     var dateDue: Date? {
-        if let firstRecordDate = sortedServiceRecordsArray.first?.date {
-            if timeInterval != 0 {
-                if monthsInterval == true {
-                    return Calendar.current.date(byAdding: .month, value: Int(timeInterval), to: firstRecordDate)
-                } else {
-                    return Calendar.current.date(byAdding: .year, value: Int(timeInterval), to: firstRecordDate)
-                }
-            } else {
-                return nil
-            }
-        } else {
-            return nil
+        guard timeInterval > 0, let record = sortedServiceRecordsArray.first else { return nil }
+        if let log = record.serviceLog, log.isBaseline,
+           Calendar.current.compare(log.date, to: record.date, toGranularity: .day) == .orderedDescending {
+            return log.date
         }
+        return Calendar.current.date(byAdding: monthsInterval ? .month : .year, value: timeInterval, to: record.date)
     }
-    
-    // Odometer reading when next service is due (if a distance interval is given)
+
     var odometerDue: Int? {
-        if let firstRecordOdometer = sortedServiceRecordsArray.first?.odometer {
-            if distanceInterval != 0 {
-                return firstRecordOdometer + distanceInterval
-            } else {
-                return nil
-            }
-        } else {
-            return nil
-        }
+        guard distanceInterval > 0, let record = sortedServiceRecordsArray.first else { return nil }
+        if let log = record.serviceLog, log.isBaseline, log.odometer > record.odometer { return log.odometer }
+        let (target, overflow) = record.odometer.addingReportingOverflow(distanceInterval)
+        return overflow ? nil : target
     }
-    
+
     // Returns the service status of a service, and schedules a notification, when appropriate
     var serviceStatus: ServiceStatus {
         let settings = AppSettingsStore.shared
@@ -318,68 +307,19 @@ extension Service {
     // MARK: - CRUD Methods
     
     func updateAndSave(draftService: DraftService) {
-        let context = DataController.shared.container.viewContext
-        
-        self.name = draftService.name
-        self.distanceInterval = draftService.distanceInterval ?? 0
-        self.timeInterval = draftService.timeInterval ?? 0
-        self.monthsInterval = draftService.monthsInterval
-        self.note = draftService.serviceNote
-        
-        try? context.save()
+        name = draftService.name
+        note = draftService.note
+        applyIntervals(draftService)
+        try? managedObjectContext?.save()
     }
-    
-    func addNewServiceRecord(draftServiceLog: DraftServiceLog, allServices: [Service]) {
-        let context = DataController.shared.container.viewContext
 
-        // Resolve selected services from IDs
-        let selectedServices = draftServiceLog.selectedServiceIDs.compactMap { id in
-            allServices.first(where: { $0.id == id })
+    func applyIntervals(_ draft: DraftService) {
+        distanceInterval = draft.distance ?? 0
+        timeInterval = draft.time ?? 0
+        monthsInterval = draft.months
+        if let record = sortedServiceRecordsArray.first, let log = record.serviceLog, log.isBaseline {
+            if distanceInterval == 0 { log.odometer = record.odometer }
+            if timeInterval == 0 { log.date = record.date }
         }
-
-        // Remove synthetic starting points from every service included in the first real log.
-        let baselineRecords = selectedServices.flatMap { service in
-            service.sortedServiceRecordsArray.filter { $0.serviceLog?.isBaseline == true }
-        }
-        let baselineLogs = Set(baselineRecords.compactMap(\.serviceLog))
-        baselineRecords.forEach(context.delete)
-        baselineLogs.forEach(context.delete)
-
-        // Create a new ServiceLog
-        let log = ServiceLog(context: context)
-        log.id = UUID()
-        log.date = draftServiceLog.date
-        log.cost = draftServiceLog.cost
-        log.note = draftServiceLog.note
-        log.photos = NSSet(array: draftServiceLog.photos)
-        log.documents = NSSet(array: draftServiceLog.documents)
-
-        // Create a record for each selected service
-        for svc in selectedServices {
-            let record = ServiceRecord(context: context)
-            record.id = UUID()
-            record.service = svc
-            record.serviceLog = log
-            record.date = draftServiceLog.date
-            record.odometer = draftServiceLog.odometer ?? 0
-        }
-        log.odometer = draftServiceLog.odometer ?? 0
-
-        if draftServiceLog.odometer != nil {
-            for vehicle in Set(selectedServices.compactMap(\.vehicle)) {
-                vehicle.recordOdometerActivity()
-            }
-        }
-
-        // Update vehicle odometer if needed
-        for svc in selectedServices {
-            if let vehicle = svc.vehicle,
-               let draftOdo = draftServiceLog.odometer,
-               draftOdo > vehicle.odometer {
-                vehicle.odometer = draftOdo
-            }
-        }
-        
-        try? context.save()
     }
 }

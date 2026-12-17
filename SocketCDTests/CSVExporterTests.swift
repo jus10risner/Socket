@@ -4,6 +4,7 @@ import Testing
 @testable import SocketCD
 
 @Suite("CSV Exporter Tests")
+@MainActor
 struct CSVExporterTests {
     @Test func formatsUnitCostsAndServiceNames() {
         let locale = Locale(identifier: "en_US")

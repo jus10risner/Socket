@@ -8,74 +8,63 @@
 import SwiftUI
 
 struct AddEditServiceView: View {
-    // MARK: - Environment
     @Environment(\.dismiss) private var dismiss
-    private let settings = AppSettingsStore.shared
-    
-    // MARK: - State
-    @StateObject private var draftService: DraftService
-    @StateObject private var previousServiceLog = DraftServiceLog()
-    @StateObject private var customStartLog: DraftServiceLog
+    @State private var draftService: DraftService
     @FocusState private var focusedField: Field?
-    @State private var didSetInitialFocus = false
-    @State private var showingDuplicateNameError = false
-    @State private var odometerWarning: OdometerWarning?
-    @State private var trackingStart: TrackingStart?
     @State private var showingDeleteAlert = false
-    @ScaledMetric private var selectionIconWidth = 24
-    
-    private enum TrackingStart {
-        case previousService, custom, later
-    }
-    
-    // MARK: - Input
-    private let vehicle: Vehicle?
-    private let service: Service?
+
+    private let vehicle: Vehicle
+    private let existing: [DraftService]
+    private let onAdd: ((DraftService) -> Void)?
     private let onDelete: (() -> Void)?
-    
-    // MARK: - Init
-    init(vehicle: Vehicle? = nil, service: Service? = nil, onDelete: (() -> Void)? = nil) {
+
+    init(vehicle: Vehicle, service: Service, onDelete: (() -> Void)? = nil) {
         self.vehicle = vehicle
-        self.service = service
+        existing = vehicle.sortedServicesArray.filter { $0 != service }.map(DraftService.init)
         self.onDelete = onDelete
-        
-        _draftService = StateObject(wrappedValue: DraftService(service: service))
-        _customStartLog = StateObject(wrappedValue: {
-            let draft = DraftServiceLog()
-            draft.odometer = vehicle?.odometer ?? service?.vehicle?.odometer
-            return draft
-        }())
+        onAdd = nil
+        _draftService = State(initialValue: DraftService(service))
     }
-    
+
+    init(vehicle: Vehicle, name: String, existing: [DraftService], onAdd: @escaping (DraftService) -> Void) {
+        self.vehicle = vehicle
+        self.existing = existing
+        self.onAdd = onAdd
+        onDelete = nil
+        _draftService = State(initialValue: DraftService(name))
+    }
+
+    private var duplicate: Bool { existing.contains { $0.matches(draftService.name) } }
+
     // MARK: - Body
     var body: some View {
         NavigationStack {
             ScrollViewReader { proxy in
                 Form {
-                    FormHeaderView(symbolName: AppSection.maintenance.symbol(), primaryText: service != nil ? "Edit Service" : "New Service", accentColor: AppSection.maintenance.color)
-                    
+                    FormHeaderView(
+                        symbolName: AppSection.maintenance.symbol(),
+                        primaryText: draftService.isNew ? "New Service" : "Edit Service",
+                        accentColor: AppSection.maintenance.color
+                    )
+
                     Section {
                         TextField("Service Name (e.g. Oil Change)", text: $draftService.name)
                             .textInputAutocapitalization(.words)
                             .focused($focusedField, equals: .name)
                             .selectAllOnFocus()
                             .id(Field.name)
-                    }
-                    
-                    Section {
-                        ViewThatFits(in: .horizontal) {
-                            HStack {
-                                distanceField
-
-                                timeField
-                            }
-                            
-                            VStack(alignment: .leading) {
-                                distanceField
-
-                                timeField
-                            }
+                        if duplicate {
+                            Text("This service already exists.").font(.caption).foregroundStyle(.secondary)
                         }
+                    }
+
+                    Section {
+                        ServiceIntervalFields(
+                            distance: $draftService.distance,
+                            time: $draftService.time,
+                            months: $draftService.months, unit: vehicle.distanceUnit,
+                            focus: $focusedField, distanceField: .distance, timeField: .time
+                        )
                         .id(Field.distance)
                         .textFieldStyle(.roundedBorder)
                         .multilineTextAlignment(.center)
@@ -86,9 +75,9 @@ struct AddEditServiceView: View {
                             Text("Service Interval")
                                 .font(.subheadline.bold())
                                 .foregroundStyle(.primary)
-                            
+
                             Text("""
-                                Enter distance, time, or both. 
+                                Enter distance, time, or both.
                                 Service is due when the first is reached.
                                 """)
                                 .font(.footnote)
@@ -96,47 +85,21 @@ struct AddEditServiceView: View {
                         }
                     }
                     .headerProminence(.increased)
-                    
-                    if service == nil {
-                        Section {
-                            trackingOption(.previousService, title: "Last completion", subtitle: "Enter when you last completed this service to calculate when it is due next.")
-                        } header: {
-                            VStack(alignment: .leading) {
-                                Text("Select a starting point")
-                                    .font(.subheadline.bold())
-                                    .foregroundStyle(.primary)
-                                
-                                Text("Choose when and how to begin tracking this service.")
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .headerProminence(.increased)
 
-                        Section {
-                            trackingOption(.custom, title: "Custom date and odometer", subtitle: "Enter your own values to calculate when this service is due next. Great for new vehicles or unknown history.")
-                        }
-                        .listSectionSpacing(5)
-
-                        Section {
-                            trackingOption(.later, title: "First service log", subtitle: "Calculate when this service is due next only after you log it for the first time.")
-                        }
-                    }
-                   
                     Section {
-                        TextField("Service Note", text: $draftService.serviceNote, axis: .vertical)
+                        TextField("Service Note", text: $draftService.note, axis: .vertical)
                             .focused($focusedField, equals: .note)
                             .selectAllOnFocus()
                             .id(Field.note)
                     }
-                    
+
                     if onDelete != nil {
                         Button("Delete Service", role: .destructive) {
                             focusedField = nil
                             showingDeleteAlert = true
                         }
                     }
-                    
+
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .navigationBarTitleDisplayMode(.inline)
@@ -148,29 +111,26 @@ struct AddEditServiceView: View {
                     onNext: { focusNextField(using: proxy) },
                     onDone: { focusedField = nil }
                 )
-                .task {
-                    guard service == nil, !didSetInitialFocus else { return }
-                    didSetInitialFocus = true
-
-                    await Task.yield()
-                    guard !Task.isCancelled else { return }
-
-                    focusedField = .name
-                }
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(service != nil ? "Done" : "Add", systemImage: "checkmark") {
+                        Button(draftService.isNew ? "Add" : "Done", systemImage: "checkmark") {
                             focusedField = nil
-                            saveService()
+                            draftService.name = draftService.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if let service = draftService.source {
+                                service.updateAndSave(draftService: draftService)
+                            } else {
+                                onAdd?(draftService)
+                            }
+                            dismiss()
                         }
                         .labelStyle(.adaptive)
-                        .disabled(!canSave)
+                        .disabled(!draftService.valid || duplicate)
                     }
-                    
+
                     ToolbarItem(placement: .principal) {
-                        Text(service != nil ? "Edit Service" : "New Service").opacity(0)
+                        Text(draftService.isNew ? "New Service" : "Edit Service").opacity(0)
                     }
-                    
+
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel", systemImage: "xmark", role: .cancel) {
                             focusedField = nil
@@ -184,43 +144,25 @@ struct AddEditServiceView: View {
                 .alert("Delete Service", isPresented: $showingDeleteAlert) {
                     Button("Delete", role: .destructive) {
                         focusedField = nil
-                        if let service {
-                            DataController.shared.delete(service)
-                        }
-                        
+                        if let service = draftService.source { DataController.shared.delete(service) }
+
                         dismiss()
                         onDelete?()
                     }
-                    
+
                     Button("Cancel", role: .cancel) { focusedField = nil }
                 } message: {
                     Text("Permanently delete this service and all of its records? This cannot be undone.")
                 }
-                .alert("This vehicle already has a service with that name", isPresented: $showingDuplicateNameError) {
-                    Button("OK", role: .cancel) { focusedField = nil }
-                } message: {
-                    Text("Please choose a different name.")
-                }
-                .odometerWarningAlert(
-                    warning: $odometerWarning,
-                    entered: draftServiceLog.odometer,
-                    current: vehicle?.odometer,
-                    distanceUnit: distanceUnit.abbreviated,
-                    onConfirm: performServiceSave
-                )
             }
         }
         .tint(nil)
     }
-    
+
     // MARK: - Methods
-    
+
     private enum Field: Hashable {
-        case name, distance, time, odometer, note
-    }
-    
-    private var showsOdometerField: Bool {
-        service == nil && trackingStart != nil && trackingStart != .later
+        case name, distance, time, note
     }
 
     private func focusPreviousField(using proxy: ScrollViewProxy) {
@@ -229,15 +171,13 @@ struct AddEditServiceView: View {
             focus(.name, using: proxy)
         case .time:
             focus(.distance, using: proxy)
-        case .odometer:
-            focus(.time, using: proxy)
         case .note:
-            focus(showsOdometerField ? .odometer : .time, using: proxy)
+            focus(.time, using: proxy)
         default:
             break
         }
     }
-    
+
     private func focusNextField(using proxy: ScrollViewProxy) {
         switch focusedField {
         case .name:
@@ -245,14 +185,12 @@ struct AddEditServiceView: View {
         case .distance:
             focus(.time, using: proxy)
         case .time:
-            focus(showsOdometerField ? .odometer : .note, using: proxy)
-        case .odometer:
             focus(.note, using: proxy)
         default:
             break
         }
     }
-    
+
     private func focus(_ field: Field, using proxy: ScrollViewProxy) {
         let currentField = focusedField
         // Distance and Time share one form row.
@@ -267,157 +205,58 @@ struct AddEditServiceView: View {
         }
     }
 
-    private var distanceField: some View {
-        HStack {
-            NumericInput("5000", value: optionalNumberBinding($draftService.distanceInterval), focus: $focusedField, field: .distance)
-                .fixedSize()
-                .accessibilityLabel("Distance interval")
-                .accessibilityHint("Enter the number of " + distanceUnit.rawValue)
-            
-            Text("\(distanceUnit.abbreviated) or")
-                .accessibilityHidden(true)
-        }
-    }
-    
-    private var timeField: some View {
-        HStack {
-            NumericInput("6", value: optionalNumberBinding($draftService.timeInterval), focus: $focusedField, field: .time)
-                .fixedSize()
-                .accessibilityLabel("Time interval")
-                .accessibilityHint("Enter the number of months or years")
-            
-            MonthsYearsToggle(
-                monthsInterval: $draftService.monthsInterval,
-                timeInterval: draftService.timeInterval ?? 0
-            )
-        }
-    }
-
-    @ViewBuilder
-    private func trackingOption(_ option: TrackingStart, title: LocalizedStringKey, subtitle: LocalizedStringKey) -> some View {
-        Button {
-            focusedField = nil
-            withAnimation {
-                trackingStart = option
-            }
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: trackingStart == option ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(trackingStart == option ? AppSection.maintenance.color : Color.secondary)
-                    .imageScale(.large)
-                    .frame(width: selectionIconWidth)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
-                        .foregroundStyle(.primary)
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(trackingStart == option ? .isSelected : [])
-        .padding(.vertical, 4)
-
-        if trackingStart == option && option != .later {
-            let draft = option == .custom ? $customStartLog : $previousServiceLog
-
-            DatePicker("Date", selection: draft.date, displayedComponents: .date)
-                .padding(.leading, selectionIconWidth + 12)
-
-            LabeledInput(label: "Odometer") {
-                NumericInput("Required", value: draft.odometer, focus: $focusedField, field: .odometer)
-                    .accessibilityLabel("Odometer")
-            }
-            .padding(.leading, selectionIconWidth + 12)
-            .id(Field.odometer)
-        }
-    }
-
-    private var canSave: Bool {
-        guard draftService.canBeSaved else { return false }
-        guard service == nil else { return true }
-        guard let trackingStart else { return false }
-        return trackingStart == .later || draftServiceLog.odometer != nil
-    }
-
-    private var draftServiceLog: DraftServiceLog {
-        trackingStart == .custom ? customStartLog : previousServiceLog
-    }
-
-    private var distanceUnit: DistanceUnits {
-        vehicle?.distanceUnit ?? service?.vehicle?.distanceUnit ?? settings.distanceUnit
-    }
-
-    private func saveService() {
-        guard service == nil else {
-            performServiceSave()
-            return
-        }
-
-        guard let vehicle else { return }
-
-        guard !vehicle.sortedServicesArray.contains(where: { $0.name == draftService.name }) else {
-            showingDuplicateNameError = true
-            return
-        }
-
-        if trackingStart != .later, let entered = draftServiceLog.odometer,
-           let warning = OdometerValidator.warning(
-               entered: entered,
-               current: vehicle.odometer,
-               context: .historicalRecord
-           ) {
-            odometerWarning = warning
-            return
-        }
-
-        performServiceSave()
-    }
-
-    private func performServiceSave() {
-        if let service {
-            service.updateAndSave(draftService: draftService)
-        } else if let vehicle {
-            guard let trackingStart,
-                  trackingStart == .later || draftServiceLog.odometer != nil else { return }
-
-            vehicle.addNewService(
-                draftService: draftService,
-                initialRecord: trackingStart == .later ? nil : draftServiceLog,
-                isBaseLine: trackingStart == .custom
-            )
-        }
-
-        dismiss()
-    }
-    
-    // Treats zero as an empty value while allowing TextField to format numbers.
-    private func optionalNumberBinding(_ value: Binding<Int?>) -> Binding<Int?> {
-        Binding(
-            get: {
-                value.wrappedValue == 0 ? nil : value.wrappedValue
-            },
-            set: { newValue in
-                value.wrappedValue = newValue == 0 ? nil : newValue
-            }
-        )
-    }
 }
 
 
 // MARK: - Subviews
 
-private struct MonthsYearsToggle: View {
+struct ServiceIntervalFields<Field: Hashable>: View {
+    @Binding var distance: Int?
+    @Binding var time: Int?
+    @Binding var months: Bool
+    let unit: DistanceUnits
+    let focus: FocusState<Field?>.Binding
+    let distanceField: Field
+    let timeField: Field
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack { distanceInput; timeInput }
+            VStack(alignment: .leading) { distanceInput; timeInput }
+        }
+        .textFieldStyle(.roundedBorder)
+        .multilineTextAlignment(.center)
+    }
+
+    private var distanceInput: some View {
+        HStack {
+            NumericInput("5000", value: $distance, focus: focus, field: distanceField)
+                .fixedSize()
+                .accessibilityLabel("Distance interval")
+                .accessibilityHint("Enter the number of " + unit.rawValue)
+            Text("\(unit.abbreviated) or").accessibilityHidden(true)
+        }
+    }
+
+    private var timeInput: some View {
+        HStack {
+            NumericInput("6", value: $time, focus: focus, field: timeField)
+                .fixedSize()
+                .accessibilityLabel("Time interval")
+                .accessibilityHint("Enter the number of months or years")
+            MonthsYearsToggle(monthsInterval: $months, timeInterval: time ?? 0)
+                .buttonStyle(.borderless)
+        }
+    }
+}
+
+struct MonthsYearsToggle: View {
     @Binding var monthsInterval: Bool
     let timeInterval: Int
-    
+
     @State private var boxRotation = 0.001 // Using 0.0 here causes error: "ignoring singular matrix..." on iOS 16+
     @State private var textRotation = 0.0 // ""
-    
+
     var body: some View {
         Button {
             flipButton()
@@ -432,7 +271,7 @@ private struct MonthsYearsToggle: View {
         .accessibilityValue(labelText)
         .accessibilityHint("Double-tap to switch between months and years.")
     }
-    
+
     private var labelText: String {
         monthsInterval
             ? (timeInterval == 1 ? "month" : "months")
@@ -442,7 +281,7 @@ private struct MonthsYearsToggle: View {
     // Animates button toggle
     private func flipButton() {
         let animationDuration = 0.3
-        
+
         withAnimation(.linear(duration: animationDuration)) {
             if monthsInterval {
                 boxRotation += 180
@@ -450,7 +289,7 @@ private struct MonthsYearsToggle: View {
                 boxRotation -= 180
             }
         }
-        
+
         withAnimation(.linear(duration: 0.001).delay(animationDuration / 2)) {
             if monthsInterval {
                 textRotation += 180
@@ -466,12 +305,13 @@ private struct MonthsYearsToggle: View {
     let vehicle = Vehicle(context: context)
     vehicle.name = "My Car"
     vehicle.odometer = 12345
-    
+
     let service = Service(context: context)
+    service.vehicle = vehicle
     service.name = "Oil Change"
     service.distanceInterval = 5000
     service.timeInterval = 1
     service.monthsInterval = false
-    
+
     return AddEditServiceView(vehicle: vehicle, service: service)
 }

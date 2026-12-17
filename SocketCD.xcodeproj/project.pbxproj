@@ -38,11 +38,10 @@
 		9E5067CB3047395400744533 /* ChartPoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E5067CA3047395400744533 /* ChartPoint.swift */; };
 		9E5270E02E8AF82300EFDCB8 /* FuelCostSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E5270DF2E8AF82300EFDCB8 /* FuelCostSettingsView.swift */; };
 		9E52CCB42E6F54E600B3CB45 /* ServiceLog+helper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E52CCB32E6F54E600B3CB45 /* ServiceLog+helper.swift */; };
-		9E52CCB62E6F569E00B3CB45 /* DraftServiceLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E52CCB52E6F569E00B3CB45 /* DraftServiceLog.swift */; };
+		9E52CCB62E6F569E00B3CB45 /* DraftVisit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E52CCB52E6F569E00B3CB45 /* DraftVisit.swift */; };
 		9E52CCBA2E72FC0C00B3CB45 /* SelectedServicesListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E52CCB92E72FC0C00B3CB45 /* SelectedServicesListView.swift */; };
 		9E54AFD23082BCB8005882E6 /* DashboardCustomization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E54AFD13082BCB8005882E6 /* DashboardCustomization.swift */; };
 		9E573A9330CC5F170097A236 /* BottomButtonBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E573A9230CC5F170097A236 /* BottomButtonBar.swift */; };
-		9E620BF02BBDBEAE005E16DD /* DraftRepair.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E620BEF2BBDBEAE005E16DD /* DraftRepair.swift */; };
 		9E620BF62BC04531005E16DD /* DraftFillup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E620BF52BC04531005E16DD /* DraftFillup.swift */; };
 		9E620BFA2BC05754005E16DD /* DraftService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E620BF92BC05754005E16DD /* DraftService.swift */; };
 		9E620C032BC06FE9005E16DD /* DraftCustomInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E620C022BC06FE9005E16DD /* DraftCustomInfo.swift */; };
@@ -190,11 +189,10 @@
 		9E5067CA3047395400744533 /* ChartPoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartPoint.swift; sourceTree = "<group>"; };
 		9E5270DF2E8AF82300EFDCB8 /* FuelCostSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FuelCostSettingsView.swift; sourceTree = "<group>"; };
 		9E52CCB32E6F54E600B3CB45 /* ServiceLog+helper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ServiceLog+helper.swift"; sourceTree = "<group>"; };
-		9E52CCB52E6F569E00B3CB45 /* DraftServiceLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DraftServiceLog.swift; sourceTree = "<group>"; };
+		9E52CCB52E6F569E00B3CB45 /* DraftVisit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DraftVisit.swift; sourceTree = "<group>"; };
 		9E52CCB92E72FC0C00B3CB45 /* SelectedServicesListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectedServicesListView.swift; sourceTree = "<group>"; };
 		9E54AFD13082BCB8005882E6 /* DashboardCustomization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardCustomization.swift; sourceTree = "<group>"; };
 		9E573A9230CC5F170097A236 /* BottomButtonBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BottomButtonBar.swift; sourceTree = "<group>"; };
-		9E620BEF2BBDBEAE005E16DD /* DraftRepair.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DraftRepair.swift; sourceTree = "<group>"; };
 		9E620BF52BC04531005E16DD /* DraftFillup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DraftFillup.swift; sourceTree = "<group>"; };
 		9E620BF92BC05754005E16DD /* DraftService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DraftService.swift; sourceTree = "<group>"; };
 		9E620C022BC06FE9005E16DD /* DraftCustomInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DraftCustomInfo.swift; sourceTree = "<group>"; };
@@ -332,7 +330,7 @@
 			isa = PBXGroup;
 			children = (
 				9E620BF92BC05754005E16DD /* DraftService.swift */,
-				9E52CCB52E6F569E00B3CB45 /* DraftServiceLog.swift */,
+				9E52CCB52E6F569E00B3CB45 /* DraftVisit.swift */,
 				9E325177307E867100F43F37 /* ServiceIndicatorView.swift */,
 			);
 			path = "Maintenance Components";
@@ -374,7 +372,6 @@
 		9E189E2E2BD00F8400095EC2 /* Repairs Components */ = {
 			isa = PBXGroup;
 			children = (
-				9E620BEF2BBDBEAE005E16DD /* DraftRepair.swift */,
 				9E7FBD3830910BFF00ACD4CD /* RepairCategoryMaintenance.swift */,
 			);
 			path = "Repairs Components";
@@ -887,7 +884,6 @@
 				9EEAC4902BA1036F0053C65E /* DataController.swift in Sources */,
 				9EE704F530827B6B00EFF266 /* NotificationCenterClient.swift in Sources */,
 				9E620BF62BC04531005E16DD /* DraftFillup.swift in Sources */,
-				9E620BF02BBDBEAE005E16DD /* DraftRepair.swift in Sources */,
 				9E620BFA2BC05754005E16DD /* DraftService.swift in Sources */,
 				9E30BD1530700B5400B8A3A3 /* HistoryListComponents.swift in Sources */,
 				9E9C05AC2E26984B00E9C0E2 /* CenteredLabelStyle.swift in Sources */,
@@ -920,7 +916,7 @@
 				9EEAC47F2BA0F9C20053C65E /* SocketCDApp.swift in Sources */,
 				9EEAC4E82BA367A00053C65E /* AddAttachmentButton.swift in Sources */,
 				9E1AD9082E8DAF7300E60184 /* RepairsCard.swift in Sources */,
-				9E52CCB62E6F569E00B3CB45 /* DraftServiceLog.swift in Sources */,
+				9E52CCB62E6F569E00B3CB45 /* DraftVisit.swift in Sources */,
 				9E235B922DFB58CA008F7327 /* CameraViewModel.swift in Sources */,
 				9ED4DB78305882F400C2A373 /* CardTextView.swift in Sources */,
 				9EEAC5062BA38B8E0053C65E /* FillupsDashboardView.swift in Sources */,
